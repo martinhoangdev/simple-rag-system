@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "./env.ts";
+import { parseElasticEnv, parseEnv } from "./env.ts";
 import { ConfigError } from "./errors.ts";
 
 const complete = {
@@ -52,6 +52,22 @@ describe("parseEnv", () => {
 
     expect(error).toBeInstanceOf(ConfigError);
     expect(error.message).toContain("CHUNK_OVERLAP_TOKENS");
+  });
+});
+
+describe("parseElasticEnv", () => {
+  it("reads the Elasticsearch connection without requiring the other variables", () => {
+    const env = parseElasticEnv({
+      ES_URL: "http://127.0.0.1:9200",
+      ES_USERNAME: "elastic",
+      ES_PASSWORD: "es-secret-value",
+    });
+
+    expect(env).toEqual({
+      ES_URL: "http://127.0.0.1:9200",
+      ES_USERNAME: "elastic",
+      ES_PASSWORD: "es-secret-value",
+    });
   });
 });
 

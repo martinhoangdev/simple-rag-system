@@ -3,11 +3,15 @@ import { ConfigError } from "./errors.ts";
 
 const positiveInt = z.coerce.number().int().positive();
 
+const elasticEnvShape = {
+  ES_URL: z.url(),
+  ES_USERNAME: z.string().min(1),
+  ES_PASSWORD: z.string().min(1),
+};
+
 const envSchema = z
   .object({
-    ES_URL: z.url(),
-    ES_USERNAME: z.string().min(1),
-    ES_PASSWORD: z.string().min(1),
+    ...elasticEnvShape,
     REDIS_URL: z.url(),
     REDIS_PASSWORD: z.string().min(1),
     AZURE_OPENAI_ENDPOINT: z.url(),
@@ -29,7 +33,22 @@ export type Env = z.infer<typeof envSchema>;
 
 // The only reader of configuration: the composition root passes process.env, tests pass a literal.
 export function parseEnv(source: Readonly<Record<string, string | undefined>>): Env {
-  const result = envSchema.safeParse(source);
+  return parseWith(envSchema, source);
+}
+
+const elasticEnvSchema = z.object(elasticEnvShape);
+export type ElasticEnv = z.infer<typeof elasticEnvSchema>;
+
+// For tools and integration tests that talk to Elasticsearch only and must not demand Azure keys.
+export function parseElasticEnv(source: Readonly<Record<string, string | undefined>>): ElasticEnv {
+  return parseWith(elasticEnvSchema, source);
+}
+
+function parseWith<T extends z.ZodType>(
+  schema: T,
+  source: Readonly<Record<string, string | undefined>>,
+): z.infer<T> {
+  const result = schema.safeParse(source);
   if (result.success) return result.data;
 
   // Name the variables and the rule only: values may be secrets, so they never reach the message.
