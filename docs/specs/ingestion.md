@@ -43,6 +43,48 @@ Index bootstrap: on API startup, and via `pnpm es:setup`, the app idempotently c
 
 On final failure the worker calls `CorpusStore.fail`, which deletes partial **Chunks** and sets `status: failed` and `failureReason` (a code, never parser text); the worker then deletes the temp file. On startup, `failAbandoned` marks **Documents** left in `processing` as `failed` with `interrupted` and deletes their **Chunks**. The worker runs with `maxStalledCount: 0`, so BullMQ moves a stalled job to failed instead of rerunning it behind the sweep's back; a re-upload is the retry. A stall is also detected when the event loop stays blocked longer than `lockDuration` (BullMQ default 30 s), so parsing and chunking yield between pages to keep a slow **Document** from failing as `interrupted` while it still runs. A `failed` **Document** never has **Chunks**. BullMQ removes completed jobs and keeps failed jobs for 7 days.
 
+## Corpus store
+
+`ingestion` and `retrieval` reach Elasticsearch only through two ports in `src/shared/corpus/` ([ADR 0006](../adr/0006-corpus-store-ports-and-adapters.md)). `ElasticCorpus` (`src/shared/elastic/`) and `InMemoryCorpus` (`src/shared/corpus/`) implement both; `corpus-contract.ts` exports `describeCorpusContract(makeAdapter)` and runs against each.
+
+```ts
+interface CorpusStore {
+  registerDocument(doc: NewDocument): Promise<{ outcome: "accepted" | "replaced_failed" | "duplicate"; document: Document }>;
+  markProcessing(id: string): Promise<"done" | "gone">;
+  completeDocument(id: string, chunks: readonly ChunkInput[], stats: { pageCount?: number }): Promise<"done" | "gone">;
+  failDocument(id: string, reason: FailureReason): Promise<"done" | "gone">;
+  failAbandoned(): Promise<string[]>;
+  deleteDocuments(ids: readonly string[]): Promise<{ deleted: string[]; notFound: string[] }>;
+  getDocument(id: string): Promise<Document>; // NotFoundError
+  listDocuments(page: { limit: number; cursor?: string }): Promise<{ items: Document[]; nextCursor: string | null }>;
+  flush(): Promise<void>;
+}
+
+interface CorpusSearch {
+  search(q: SearchQuery): Promise<SearchHit[]>;
+}
+
+type ChunkInput = { text: string; embedding: readonly number[]; tokenCount: number; pageStart?: number; pageEnd?: number; headingPath?: readonly string[] }; // index = array position
+type SearchQuery = { k: number; filter?: { documentIds?: readonly string[]; formats?: readonly DocumentFormat[] } } &
+  ({ mode: "lexical"; text: string } | { mode: "vector"; embedding: readonly number[] } | { mode: "hybrid"; text: string; embedding: readonly number[] });
+type SearchHit = { chunkId: string; documentId: string; index: number; text: string; score: number; citation: Citation }; // filename, format, pageStart/pageEnd or headingPath
+```
+
+`"gone"` means the **Document** was deleted while the **Ingestion job** ran; these methods never recreate it. Hybrid search fuses BM25 and kNN in the app with `rrf()` from `src/shared/corpus/rrf.ts`.
+
+### Contract
+
+Both adapters must pass every case:
+
+- `registerDocument`: `accepted` for new content; `duplicate` with the existing **Document** for any status but `failed`; a `failed` **Document** is replaced (`replaced_failed`, status `queued`, fresh `uploadedAt`); concurrent identical calls yield exactly one `accepted`.
+- `completeDocument`: status `ready` with `chunkCount`, `pageCount`, `indexedAt`; **Chunk** IDs `${documentId}:${index}`; `filename` and `format` copied onto each **Chunk**; a retry with fewer **Chunks** leaves no extra ones.
+- A `failed` **Document** has zero **Chunks**, including after `failAbandoned` (`processing` to `failed` with `interrupted`; returns the IDs).
+- `deleteDocuments` removes **Chunks** and records and reports `notFound`; IDs outside 1 to 100 raise `ValidationError`.
+- `listDocuments` sorts by `uploadedAt` desc with `id` as tiebreak, with no gaps or duplicates across pages even when `uploadedAt` ties; `limit` outside 1 to 200 or a malformed cursor raises `ValidationError`.
+- `flush` leaves an empty **Corpus**. Every write is visible to reads when it resolves.
+- An embedding whose length differs from the configured dims raises `ValidationError`.
+- `search` applies filters, respects `k`, ranks an exact-match **Chunk** first and returns citations. Ranking is asserted only ordinally, never as absolute scores; retrieval quality is measured by `pnpm eval`.
+
 ## HTTP API
 
 All routes live under `/api`. Every non-2xx response has the body `{ "error": { "code": string, "message": string } }`, mapped from `AppError` subclasses in one Hono `onError` handler: `ValidationError` 400, `NotFoundError` 404, `ConflictError` 409, anything else 500 with a generic message.
