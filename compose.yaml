@@ -1,0 +1,76 @@
+# Local infrastructure. The app runs on the host (`pnpm dev`); values come from .env.
+services:
+  elasticsearch:
+    build:
+      context: docker/elasticsearch
+      args:
+        ES_VERSION: 9.5.7
+    image: simple-rag-elasticsearch:9.5.7
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      # Plain HTTP on localhost keeps local setup certificate-free; security (auth) stays on.
+      xpack.security.http.ssl.enabled: "false"
+      xpack.license.self_generated.type: basic
+      ELASTIC_PASSWORD: ${ES_PASSWORD:?set ES_PASSWORD in .env}
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  redis:
+    image: redis:8.12.0
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Kibana refuses the `elastic` superuser, so this one-shot sets the kibana_system password first.
+  kibana-setup:
+    profiles: [kibana]
+    image: simple-rag-elasticsearch:9.5.7
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTIC_PASSWORD: ${ES_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD:?set KIBANA_PASSWORD in .env}
+    command:
+      - sh
+      - -c
+      - >-
+        curl -sf -u "elastic:$$ELASTIC_PASSWORD" -H 'Content-Type: application/json'
+        http://elasticsearch:9200/_security/user/kibana_system/_password
+        -d "{\"password\":\"$$KIBANA_PASSWORD\"}"
+    restart: "no"
+
+  kibana:
+    profiles: [kibana]
+    image: docker.elastic.co/kibana/kibana:9.5.7
+    depends_on:
+      kibana-setup:
+        condition: service_completed_successfully
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+    ports:
+      - "127.0.0.1:5601:5601"
+
+volumes:
+  esdata:
+  redisdata:

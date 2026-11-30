@@ -1,0 +1,53 @@
+// Every error the app throws on purpose. Edges (HTTP onError, MCP tool, CLI entry) map these;
+// `code` is safe to show to clients, `message` may be generic.
+export class AppError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = new.target.name;
+    this.code = code;
+  }
+}
+
+export class ValidationError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("validation_error", message, options);
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("not_found", message, options);
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("conflict", message, options);
+  }
+}
+
+// Startup misconfiguration: bad env, embedding dims that disagree with the mapping.
+export class ConfigError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("config_error", message, options);
+  }
+}
+
+// Worth retrying: the Ingestion job rethrows it so BullMQ backs off (honoring retryAfterMs).
+export class TransientError extends AppError {
+  readonly retryAfterMs: number | undefined;
+
+  constructor(message: string, options?: ErrorOptions & { retryAfterMs?: number }) {
+    super("transient", message, options);
+    this.retryAfterMs = options?.retryAfterMs;
+  }
+}
+
+// A dependency answered with something we cannot use (e.g. an ES response failing zod); not retried.
+export class UpstreamError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("upstream_error", message, options);
+  }
+}
