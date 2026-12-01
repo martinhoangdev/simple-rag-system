@@ -10,7 +10,9 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:3000" },
+    // Trailing slash: the proxy matches by prefix, and "/api" alone would also capture the
+    // source modules /api.ts and /api-provider.tsx, leaving a blank page.
+    proxy: { "/api/": "http://127.0.0.1:3000" },
   },
   build: { outDir: "../../dist/web", emptyOutDir: true },
 });
