@@ -27,8 +27,12 @@ _Avoid_: Reset, wipe, purge, clear
 ## Retrieval
 
 **Question**:
-One natural-language request from a user, answered on its own without reference to earlier **Questions**, optionally limited to chosen **Documents**.
+One natural-language request from a user, answered on its own without reference to earlier **Questions**, optionally limited to a **Scope**.
 _Avoid_: Query, prompt, message, chat
+
+**Scope**:
+The **Documents** a **Question** is limited to. An empty **Scope** means the whole **Corpus**.
+_Avoid_: Filter, selection, context
 
 **Answer**:
 The reply to a **Question**, stated only from **Chunks** in the **Corpus**, never from general or trained knowledge, with every claim tied to a **Source**. It may cover only part of a **Question** if it names the part the **Corpus** does not support.

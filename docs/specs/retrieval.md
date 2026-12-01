@@ -46,7 +46,7 @@ Off-topic **Questions** ("What is the capital of France?"), general-knowledge **
 Request:
 
 ```ts
-{ question: string; documentIds?: string[] } // question 1 to 2000 chars after trim; documentIds 1 to 100
+{ question: string; documentIds?: string[] } // question 1 to 2000 chars after trim; documentIds 1 to 10 (ask-view.md, decision 12)
 ```
 
 Response `200`, a discriminated union:

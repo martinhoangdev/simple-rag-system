@@ -10,7 +10,7 @@ Status: ready. The ingestion backend in [`ingestion.md`](ingestion.md) is merged
 |---|---|
 | 1 | Scope: upload, a live list of every **Document** (status, chunk count, failure reason), per-row delete, bulk delete and **Flush**. |
 | 2 | Built against the real BFF routes and `hc<AppType>`, no mock layer. |
-| 3 | Header has a segmented control "Documents \| Ask". "Ask" is disabled with a "Coming soon" tooltip until retrieval exists; later it becomes routing between two views. |
+| 3 | Header has a segmented control "Documents \| Ask". Superseded by [`ask-view.md`](ask-view.md) decision 1: "Ask" is now a real view switch. |
 | 4 | One drop zone (drag-and-drop or picker), up to 10 files, uploads immediately on drop. Each file shows its outcome: `accepted`, `duplicate`, `replaced_failed`, or `rejected` with its code. |
 | 5 | The browser pre-validates extension, file count and size with the upload limit constants and `validateUploadFile` from `shared/schemas`. The server validates again. |
 | 6 | The list polls `GET /api/documents` every 2 s via a TanStack Query `refetchInterval` function, only while some **Document** is `queued` or `processing`. |
