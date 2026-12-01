@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "../errors.ts";
-import { assertUploadFileCount, validateUploadFile } from "./upload.ts";
+import { isUploadFileCountAllowed, validateUploadFile } from "./upload.ts";
 
 const MB = 1024 * 1024;
 
@@ -53,13 +52,12 @@ describe("validateUploadFile", () => {
   });
 });
 
-describe("assertUploadFileCount", () => {
-  it("allows 1 to 10 files per request", () => {
-    expect(() => assertUploadFileCount(1)).not.toThrow();
-    expect(() => assertUploadFileCount(10)).not.toThrow();
+describe("isUploadFileCountAllowed", () => {
+  it.each([1, 10])("allows %i files per request", (count) => {
+    expect(isUploadFileCountAllowed(count)).toBe(true);
   });
 
-  it.each([0, 11])("refuses %i files as a ValidationError", (count) => {
-    expect(() => assertUploadFileCount(count)).toThrow(ValidationError);
+  it.each([0, 11])("refuses %i files", (count) => {
+    expect(isUploadFileCountAllowed(count)).toBe(false);
   });
 });

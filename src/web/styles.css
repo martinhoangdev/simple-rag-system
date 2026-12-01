@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* ableneo brand palette (docs/specs/web-ui.md, decisions 15 and 16). Utilities: bg-charcoal, text-lime, ... */
+@theme {
+  --color-charcoal: #1d2024;
+  --color-lime: #cdde00;
+  --color-ink: #272d35;
+  --color-lavender: #b6b0f2;
+  --color-sky: #c3d3fd;
+  --color-slate: #49576a;
+}
+
+body {
+  @apply bg-charcoal text-white antialiased;
+}

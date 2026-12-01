@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import type { CorpusStore } from "../shared/corpus/corpus.ts";
+import { ValidationError } from "../shared/errors.ts";
 import {
-  assertUploadFileCount,
+  isUploadFileCountAllowed,
+  MAX_UPLOAD_FILES,
   type UploadResponse,
   type UploadResult,
   validateUploadFile,
@@ -25,7 +27,9 @@ export async function uploadDocuments(
   files: readonly UploadFile[],
   deps: UploadDeps,
 ): Promise<UploadResponse> {
-  assertUploadFileCount(files.length);
+  if (!isUploadFileCountAllowed(files.length)) {
+    throw new ValidationError(`Upload takes 1 to ${MAX_UPLOAD_FILES} files`);
+  }
   const results: UploadResult[] = [];
   for (const file of files) results.push(await uploadOne(file, deps));
   return { results };

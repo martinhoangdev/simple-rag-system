@@ -8,6 +8,11 @@
   "files": {
     "includes": ["**/*.ts", "**/*.tsx", "**/*.json", "**/*.css", "!.claude"]
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
@@ -28,6 +33,42 @@
         "rules": {
           "style": {
             "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/web/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "node:*",
+                      "**/ingestion/**",
+                      "**/retrieval/**",
+                      "**/shared/corpus/**",
+                      "**/shared/elastic/**",
+                      "**/shared/ai/**",
+                      "**/shared/*.ts",
+                      "**/api/**",
+                      "!**/api/http/app.ts"
+                    ],
+                    "message": "web imports only shared/schemas and the AppType type (AGENTS.md)."
+                  },
+                  {
+                    "group": ["**/api/http/app.ts"],
+                    "importNamePattern": "AppType",
+                    "invertImportNamePattern": true,
+                    "message": "web takes only the AppType type from the BFF (AGENTS.md)."
+                  }
+                ]
+              }
+            }
           }
         }
       }

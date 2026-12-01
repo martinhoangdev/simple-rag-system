@@ -6,14 +6,14 @@ Domain terms live in `GLOSSARY.md`; decisions and their reasons live in `docs/ad
 ## Setup
 
 - pnpm only; Node version comes from `.nvmrc`.
-- Infra runs in Docker: `docker compose up -d` (Elasticsearch; Kibana with `--profile kibana`). The app runs on the host: `pnpm dev`.
+- Infra runs in Docker: `docker compose up -d` (Elasticsearch; Kibana with `--profile kibana`). The app runs on the host: `pnpm dev` starts Hono on `127.0.0.1:3000` and Vite on `127.0.0.1:5173`, which proxies `/api`.
 - Config comes from `.env` (copy `.env.example`) and is read only through `src/shared/env.ts`, a zod schema.
 
 ## Done
 
 A change is done when every applicable line holds:
 
-1. `pnpm check` (Biome + `tsc --noEmit`) and `pnpm test` pass.
+1. `pnpm check` (Biome + `tsc -b` over `tsconfig.server.json` and `tsconfig.web.json`) and `pnpm test` pass.
 2. Touches Elasticsearch code: `pnpm test:int` passes (needs `docker compose up -d`).
 3. Touches retrieval quality (chunking, mappings, embeddings, queries, prompts): `pnpm eval` ran, and the PR shows before/after recall@k and MRR.
 
@@ -75,7 +75,7 @@ Insurance context: documents may contain personal data.
 
 ## Tests
 
-- Vitest. Unit tests: `*.test.ts` next to the code, no Docker. Integration tests: `*.int.test.ts` against the compose ES; each test creates and deletes its own uniquely named index.
+- Vitest. Unit tests: `*.test.ts` next to the code, no Docker. Web tests: `src/web/**/*.test.tsx`, Testing Library in jsdom. Integration tests: `*.int.test.ts` against the compose ES; each test creates and deletes its own uniquely named index.
 - New features and bug fixes start with a failing test (`tdd` skill).
 
 ## Workflow

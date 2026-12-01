@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ValidationError } from "../errors.ts";
 import type { DocumentFormat } from "./document.ts";
 
 // Upload limits from ADR 0005. Constants, not env, so the server and the React client share them.
@@ -40,10 +39,9 @@ export function validateUploadFile(file: UploadFileMeta): UploadFileCheck {
   return { ok: true, format };
 }
 
-export function assertUploadFileCount(count: number): void {
-  if (count < 1 || count > MAX_UPLOAD_FILES) {
-    throw new ValidationError(`Upload takes 1 to ${MAX_UPLOAD_FILES} files`);
-  }
+// A predicate, not a throw: this module runs in the browser too, where AppError does not belong.
+export function isUploadFileCountAllowed(count: number): boolean {
+  return count >= 1 && count <= MAX_UPLOAD_FILES;
 }
 
 function formatOf(filename: string): DocumentFormat | undefined {

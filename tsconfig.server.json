@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // Declarations only, so the web project can read AppType without type-checking Node code.
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declarationDir": "node_modules/.cache/tsc/server",
+    "tsBuildInfoFile": "node_modules/.cache/tsc/server.tsbuildinfo",
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": ["src", "*.ts"],
+  "exclude": ["src/web"]
+}
