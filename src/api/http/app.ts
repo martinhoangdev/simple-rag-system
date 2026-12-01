@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { UploadFile } from "../../ingestion/upload-documents.ts";
 import { MAX_LIST_LIMIT } from "../../shared/corpus/corpus-rules.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors.ts";
+import type { ErrorBody } from "../../shared/schemas/error.ts";
 import { MAX_UPLOAD_FILE_BYTES, MAX_UPLOAD_FILES } from "../../shared/schemas/upload.ts";
 import type { DocumentServices } from "./document-services.ts";
 
@@ -81,10 +82,13 @@ export function createApp(services: DocumentServices) {
 
   return new Hono()
     .route("/api/documents", documents)
-    .notFound((c) => c.json({ error: { code: "not_found", message: "No such route" } }, 404))
+    .notFound((c) =>
+      c.json({ error: { code: "not_found", message: "No such route" } } satisfies ErrorBody, 404),
+    )
     .onError((error, c) => {
       const mapped = toHttpError(error);
-      return c.json({ error: { code: mapped.code, message: mapped.message } }, mapped.status);
+      const body: ErrorBody = { error: { code: mapped.code, message: mapped.message } };
+      return c.json(body, mapped.status);
     });
 }
 

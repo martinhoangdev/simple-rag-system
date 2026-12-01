@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
+import { MAX_DELETE_IDS } from "../schemas/document.ts";
 
 // Input rules both adapters enforce, kept in one place so they cannot drift apart.
-
-export const MAX_DELETE_IDS = 100;
 
 export function assertDeleteIds(ids: readonly string[]): void {
   if (ids.length < 1 || ids.length > MAX_DELETE_IDS) {

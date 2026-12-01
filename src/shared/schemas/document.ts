@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Most Document IDs one bulk delete takes. Shared so the web client caps its selection to match.
+export const MAX_DELETE_IDS = 100;
+
 export const documentFormatSchema = z.enum(["pdf", "md", "txt"]);
 export type DocumentFormat = z.infer<typeof documentFormatSchema>;
 

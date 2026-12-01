@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryIngestionQueue } from "../../ingestion/in-memory-ingestion-queue.ts";
 import { InMemoryCorpus } from "../../shared/corpus/in-memory-corpus.ts";
+import { errorBodySchema } from "../../shared/schemas/error.ts";
 import { createApp } from "./app.ts";
 import { createDocumentServices, type DocumentServices } from "./document-services.ts";
 
@@ -186,5 +187,23 @@ describe("errors", () => {
     expect(await response.json()).toEqual({
       error: { code: "internal_error", message: "Internal error" },
     });
+  });
+
+  // The web client parses error bodies with this schema; drift would turn every error into
+  // "unexpected_response" in the browser.
+  it.each([
+    ["an unknown route", "/api/nope", {}],
+    ["invalid input", "/api/documents?limit=0", {}],
+    ["a missing Document", `/api/documents/${"f".repeat(64)}`, {}],
+    [
+      "a malformed JSON body",
+      "/api/documents/bulk-delete",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{" },
+    ],
+  ])("answers %s with the shared error body", async (_case, path, init) => {
+    const response = await app.request(path, init);
+
+    expect(response.ok).toBe(false);
+    expect(errorBodySchema.safeParse(await response.json()).success).toBe(true);
   });
 });
