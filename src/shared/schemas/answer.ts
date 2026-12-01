@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { MAX_DELETE_IDS } from "./document.ts";
 
 // Browser-safe: the BFF validates requests with these, the web client parses responses.
 
 export const MAX_QUESTION_CHARS = 2000;
-export const MAX_QUESTION_DOCUMENT_IDS = MAX_DELETE_IDS;
+// The Scope picker's cap, which the BFF enforces too (docs/specs/ask-view.md, decision 12).
+export const MAX_QUESTION_DOCUMENT_IDS = 10;
 
 export const answerRequestSchema = z.object({
   question: z.string().trim().min(1).max(MAX_QUESTION_CHARS),

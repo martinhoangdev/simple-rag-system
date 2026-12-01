@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { INLINE_ERROR } from "./use-ask-session.ts";
 
 // One banner for request-level failures from any query or mutation (decision 13); per-file
 // upload outcomes stay in the drop zone.
@@ -15,7 +16,9 @@ export function ErrorBanner() {
       if (event.type === "updated" && event.action.type === "error") show(event.action.error);
     });
     const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
-      if (event.type === "updated" && event.action.type === "error") show(event.action.error);
+      if (event.type !== "updated" || event.action.type !== "error") return;
+      if (event.mutation.meta?.[INLINE_ERROR] === true) return;
+      show(event.action.error);
     });
     return () => {
       unsubscribeQueries();

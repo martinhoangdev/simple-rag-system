@@ -74,8 +74,8 @@ describe("POST /api/answers", () => {
     ["a question over 2000 characters", { question: "x".repeat(2001) }],
     ["an empty documentIds list", { question: "Deductible?", documentIds: [] }],
     [
-      "more than 100 documentIds",
-      { question: "Deductible?", documentIds: Array.from({ length: 101 }, (_, i) => `${i}`) },
+      "more than 10 documentIds",
+      { question: "Deductible?", documentIds: Array.from({ length: 11 }, (_, i) => `${i}`) },
     ],
   ])("answers 400 for %s, without calling the service", async (_label, body) => {
     const { app, received } = appAnswering(async () => answered);

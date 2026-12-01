@@ -1,5 +1,6 @@
 import { hc } from "hono/client";
 import type { AppType } from "../api/http/app.ts";
+import { type AnswerRequest, answerResponseSchema } from "../shared/schemas/answer.ts";
 import { errorBodySchema } from "../shared/schemas/error.ts";
 
 // Rows per page (docs/specs/web-ui.md, decision 7).
@@ -56,6 +57,12 @@ export function createApi(fetchImpl: typeof fetch) {
     async flush() {
       const res = await documents.$delete({ json: { confirm: "flush" } });
       if (!res.ok) throw await toApiError(res);
+    },
+    async askQuestion(request: AnswerRequest) {
+      const res = await client.api.answers.$post({ json: request });
+      if (!res.ok) throw await toApiError(res);
+      // The Answer carries model output; parse it rather than trust the route's static type.
+      return answerResponseSchema.parse(await res.json());
     },
   };
 }

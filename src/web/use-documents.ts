@@ -54,6 +54,8 @@ export function useDocuments() {
 
   return {
     documents,
+    // False until the first page arrives, so "no Documents" is not mistaken for "not loaded yet".
+    loaded: pages.isSuccess,
     hasMore: pages.hasNextPage,
     loadMore: () => pages.fetchNextPage(),
     loadingMore: pages.isFetchingNextPage,

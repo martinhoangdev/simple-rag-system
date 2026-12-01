@@ -1,3 +1,4 @@
+import type { UnanswerableReason } from "../shared/schemas/answer.ts";
 import type { FailureReason } from "../shared/schemas/document.ts";
 import type { UploadRejectionCode, UploadResult } from "../shared/schemas/upload.ts";
 
@@ -22,4 +23,11 @@ export const FAILURE_MESSAGES: Record<FailureReason, string> = {
   empty_document: "The file contains no text.",
   retries_exhausted: "Indexing kept failing.",
   interrupted: "Indexing was interrupted.",
+};
+
+// Shown instead of the backend's English fallback (docs/specs/ask-view.md, decision 17).
+export const UNANSWERABLE_MESSAGES: Record<UnanswerableReason, string> = {
+  empty_corpus: "There are no ready documents to search. Upload documents first.",
+  no_relevant_chunks: "Nothing in your documents matches this question.",
+  unsupported_by_sources: "The passages found do not support an answer to this question.",
 };

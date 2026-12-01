@@ -17,6 +17,8 @@ let bff: FakeBff;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // jsdom keeps the URL across tests; every test starts on the default view.
+  window.location.hash = "";
   bff = createFakeBff();
   bff.on("GET", "/api/documents", () => jsonResponse(200, { items: [], nextCursor: null }));
 });
@@ -55,19 +57,32 @@ describe("App", () => {
 });
 
 describe("view switch", () => {
-  it("shows Documents as the current view and Ask as coming soon", async () => {
+  it("switches between Documents and Ask through the URL hash", async () => {
     renderApp();
     const header = screen.getByRole("banner");
-
-    expect(within(header).getByRole("button", { name: "Documents" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const documents = within(header).getByRole("button", { name: "Documents" });
     const ask = within(header).getByRole("button", { name: "Ask" });
-    expect(ask).toHaveAttribute("aria-disabled", "true");
+    expect(documents).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument();
 
-    await user().hover(ask);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
+    await user().click(ask);
+
+    expect(window.location.hash).toBe("#/ask");
+    expect(ask).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("textbox", { name: "Question" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user().click(documents);
+
+    expect(window.location.hash).toBe("#/");
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("opens on Ask when the page loads at #/ask", async () => {
+    window.location.hash = "#/ask";
+    renderApp();
+
+    expect(await screen.findByRole("textbox", { name: "Question" })).toBeInTheDocument();
   });
 });
 
@@ -496,4 +511,466 @@ describe("flush", () => {
     await waitFor(() => expect(screen.queryByRole("cell", { name: "a.pdf" })).toBeNull());
     expect(bff.requests.find((r) => r.method === "DELETE")?.body).toEqual({ confirm: "flush" });
   });
+});
+
+// Ask view (docs/specs/ask-view.md).
+
+const policy = aDocument({ filename: "policy.pdf", status: "ready", chunkCount: 4 });
+
+const answered = {
+  outcome: "answered",
+  answer: "The deductible is EUR 150 [1].",
+  sources: [
+    {
+      n: 1,
+      chunkId: `${policy.id}:0`,
+      documentId: policy.id,
+      filename: "policy.pdf",
+      pageStart: 3,
+      pageEnd: 3,
+      excerpt: "Each claim carries a EUR 150 deductible.",
+    },
+  ],
+};
+
+function listing(...items: ReturnType<typeof aDocument>[]) {
+  bff.on("GET", "/api/documents", () => jsonResponse(200, { items, nextCursor: null }));
+}
+
+function answering(respond: () => Response | Promise<Response>) {
+  bff.on("POST", "/api/answers", respond);
+}
+
+function askCalls(): SentRequest[] {
+  return bff.requests.filter((r) => r.method === "POST" && r.path === "/api/answers");
+}
+
+function submitButton(): HTMLElement {
+  return within(screen.getByRole("main")).getByRole("button", { name: "Ask" });
+}
+
+async function openAsk() {
+  window.location.hash = "#/ask";
+  renderApp();
+  return screen.findByRole("textbox", { name: "Question" });
+}
+
+describe("asking", () => {
+  it("asks across the whole Corpus when the Scope is empty and shows the Answer", async () => {
+    listing(policy);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+
+    await u.type(question, "What is the deductible?");
+    await u.click(submitButton());
+
+    expect(await screen.findByText(/The deductible is EUR 150/)).toBeInTheDocument();
+    expect(askCalls().map((r) => r.body)).toEqual([{ question: "What is the deductible?" }]);
+  });
+
+  it("keeps Ask disabled while the Question is blank or over 2000 characters", async () => {
+    listing(policy);
+    const u = user();
+    const question = await openAsk();
+    expect(submitButton()).toBeDisabled();
+
+    await u.type(question, "   ");
+    expect(submitButton()).toBeDisabled();
+
+    await u.clear(question);
+    await u.click(question);
+    await u.paste("x".repeat(2001));
+    expect(submitButton()).toBeDisabled();
+    expect(screen.getByText("2001 / 2000")).toBeInTheDocument();
+
+    await u.type(question, "{Backspace}");
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it("submits on Enter, adds a line on Shift+Enter and keeps the Question for editing", async () => {
+    listing(policy);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+
+    await u.type(question, "Deductible?{Shift>}{Enter}{/Shift}Per claim?");
+    expect(askCalls()).toHaveLength(0);
+    await u.type(question, "{Enter}");
+
+    await screen.findByText(/The deductible is EUR 150/);
+    expect(askCalls().map((r) => r.body)).toEqual([{ question: "Deductible?\nPer claim?" }]);
+    expect(question).toHaveValue("Deductible?\nPer claim?");
+  });
+
+  it("sends nothing when Enter is pressed on a blank Question", async () => {
+    listing(policy);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+
+    await u.type(question, "   {Enter}");
+
+    expect(askCalls()).toHaveLength(0);
+  });
+
+  it("replaces the previous result with a loading state and locks input while asking", async () => {
+    listing(policy);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+    await u.type(question, "Deductible?{Enter}");
+    await screen.findByText(/The deductible is EUR 150/);
+
+    let reply: (response: Response) => void = () => {};
+    answering(() => new Promise<Response>((resolve) => (reply = resolve)));
+    await u.click(submitButton());
+
+    expect(await screen.findByText("Searching your documents...")).toBeInTheDocument();
+    expect(screen.queryByText(/The deductible is EUR 150/)).not.toBeInTheDocument();
+    expect(question).toBeDisabled();
+    expect(submitButton()).toBeDisabled();
+
+    reply(jsonResponse(200, { ...answered, answer: "It is EUR 200 [1]." }));
+
+    expect(await screen.findByText(/It is EUR 200/)).toBeInTheDocument();
+    expect(question).toBeEnabled();
+  });
+
+  it("keeps the Scope, the Question and its result when switching views and back", async () => {
+    const terms = aDocument({ filename: "terms.pdf", status: "ready", chunkCount: 2 });
+    listing(policy, terms);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+    await u.click(screen.getByRole("button", { name: "All documents" }));
+    await u.click(await screen.findByRole("checkbox", { name: "terms.pdf" }));
+    await u.type(question, "Deductible?{Enter}");
+    await screen.findByText(/The deductible is EUR 150/);
+    const header = screen.getByRole("banner");
+
+    await u.click(within(header).getByRole("button", { name: "Documents" }));
+    await screen.findByRole("table");
+    await u.click(within(header).getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByRole("textbox", { name: "Question" })).toHaveValue("Deductible?");
+    expect(screen.getByRole("button", { name: "1 document" })).toBeInTheDocument();
+    expect(screen.getByText(/The deductible is EUR 150/)).toBeInTheDocument();
+  });
+
+  it("points to uploading first while no Document is ready", async () => {
+    listing(aDocument({ filename: "pending.pdf", status: "processing" }));
+    const question = await openAsk();
+
+    const link = await screen.findByRole("link", { name: /upload documents first/i });
+    expect(link).toHaveAttribute("href", "#/");
+    expect(question).toBeDisabled();
+  });
+});
+
+describe("scope line", () => {
+  it("names the Scope a result was asked with, even after the picker changes", async () => {
+    const terms = aDocument({ filename: "terms.pdf", status: "ready", chunkCount: 2 });
+    listing(policy, terms);
+    answering(() => jsonResponse(200, answered));
+    const u = user();
+    const question = await openAsk();
+
+    await u.type(question, "Deductible?{Enter}");
+    expect(await screen.findByText("Asked across all documents")).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "All documents" }));
+    await u.click(await screen.findByRole("checkbox", { name: "policy.pdf" }));
+    await u.click(screen.getByRole("checkbox", { name: "terms.pdf" }));
+    expect(screen.getByText("Asked across all documents")).toBeInTheDocument();
+
+    await u.click(submitButton());
+    const line = await screen.findByText("Asked across 2 documents");
+    await u.click(line);
+    const details = line.closest("details");
+    expect(details).toHaveTextContent("policy.pdf");
+    expect(details).toHaveTextContent("terms.pdf");
+  });
+});
+
+describe("answer", () => {
+  async function ask(response: unknown) {
+    listing(policy);
+    answering(() => jsonResponse(200, response));
+    const u = user();
+    const question = await openAsk();
+    await u.type(question, "Deductible?{Enter}");
+    return u;
+  }
+
+  it("lists each Source with its filename, location and excerpt in citation order", async () => {
+    await ask({
+      outcome: "answered",
+      answer: "Deductible [1], limit [2], exclusions [3].",
+      // Out of order on purpose: the cards follow n, not the response order.
+      sources: [
+        {
+          n: 3,
+          chunkId: "c:0",
+          documentId: "c",
+          filename: "faq.md",
+          headingPath: ["Claims", "Exclusions"],
+          excerpt: "Wear and tear is excluded.",
+        },
+        { ...answered.sources[0], n: 1, pageStart: 3, pageEnd: 3 },
+        {
+          ...answered.sources[0],
+          n: 2,
+          filename: "terms.pdf",
+          pageStart: 4,
+          pageEnd: 6,
+          excerpt: "The limit is EUR 10,000.",
+        },
+      ],
+    });
+
+    const cards = within(await screen.findByRole("list", { name: "Sources" })).getAllByRole(
+      "listitem",
+    );
+    expect(cards.map((card) => card.textContent)).toEqual([
+      expect.stringMatching(
+        /\[1\].*policy\.pdf.*p\. 3(?!-).*Each claim carries a EUR 150 deductible\./,
+      ),
+      expect.stringMatching(/\[2\].*terms\.pdf.*pp\. 4-6.*The limit is EUR 10,000\./),
+      expect.stringMatching(/\[3\].*faq\.md.*Claims > Exclusions.*Wear and tear is excluded\./),
+    ]);
+  });
+
+  it("turns each [n] in the Answer into a link to Source card n, without leaving Ask", async () => {
+    const u = await ask(answered);
+
+    const citation = await screen.findByRole("button", { name: "Source 1" });
+    await u.click(citation);
+
+    const card = within(screen.getByRole("list", { name: "Sources" })).getByRole("listitem");
+    expect(card).toHaveFocus();
+    expect(window.location.hash).toBe("#/ask");
+  });
+
+  it("shows Markdown and HTML in the Answer as literal text", async () => {
+    await ask({ ...answered, answer: "**Bold** <img src=x onerror=alert(1)> [1]" });
+
+    const citation = await screen.findByRole("button", { name: "Source 1" });
+    const paragraph = citation.parentElement;
+    expect(paragraph).toHaveTextContent("**Bold** <img src=x onerror=alert(1)> [1]");
+    expect(paragraph?.querySelector("img, strong")).toBeNull();
+  });
+});
+
+describe("unanswerable", () => {
+  it.each([
+    ["empty_corpus", "There are no ready documents to search. Upload documents first."],
+    ["no_relevant_chunks", "Nothing in your documents matches this question."],
+    ["unsupported_by_sources", "The passages found do not support an answer to this question."],
+  ])("explains %s in its own words, not the server's", async (reason, message) => {
+    listing(policy);
+    answering(() =>
+      jsonResponse(200, { outcome: "unanswerable", reason, message: "Server fallback text" }),
+    );
+    const u = user();
+    await u.type(await openAsk(), "Capital of France?{Enter}");
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText("Server fallback text")).not.toBeInTheDocument();
+  });
+});
+
+describe("scope picker", () => {
+  const terms = aDocument({ filename: "terms.pdf", status: "ready", chunkCount: 2 });
+
+  async function openPicker() {
+    const u = user();
+    const question = await openAsk();
+    await u.click(screen.getByRole("button", { name: "All documents" }));
+    const picker = await screen.findByRole("group", { name: "Scope" });
+    return { u, question, picker };
+  }
+
+  it("lists only ready Documents and asks within the chosen ones", async () => {
+    listing(
+      policy,
+      terms,
+      aDocument({ filename: "pending.pdf", status: "processing" }),
+      aDocument({ filename: "broken.pdf", status: "failed", failureReason: "parse_error" }),
+    );
+    answering(() => jsonResponse(200, answered));
+    const { u, question, picker } = await openPicker();
+
+    await within(picker).findByRole("checkbox", { name: "policy.pdf" });
+    expect(within(picker).getByRole("checkbox", { name: "terms.pdf" })).toBeInTheDocument();
+    expect(within(picker).getAllByRole("checkbox")).toHaveLength(2);
+
+    await u.click(within(picker).getByRole("checkbox", { name: "policy.pdf" }));
+    expect(screen.getByRole("button", { name: "1 document" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove policy.pdf from Scope" }),
+    ).toBeInTheDocument();
+
+    await u.type(question, "Deductible?{Enter}");
+    await screen.findByText(/The deductible is EUR 150/);
+    expect(askCalls().map((r) => r.body)).toEqual([
+      { question: "Deductible?", documentIds: [policy.id] },
+    ]);
+  });
+
+  it("narrows the list to filenames matching the search, ignoring case", async () => {
+    listing(policy, terms);
+    const { u, picker } = await openPicker();
+    await within(picker).findByRole("checkbox", { name: "terms.pdf" });
+
+    await u.type(within(picker).getByRole("searchbox", { name: "Search documents" }), "TERM");
+
+    expect(within(picker).getByRole("checkbox", { name: "terms.pdf" })).toBeInTheDocument();
+    expect(within(picker).queryByRole("checkbox", { name: "policy.pdf" })).not.toBeInTheDocument();
+  });
+
+  it("loads more ready Documents into the list on demand", async () => {
+    // A first page with no ready Document at all: only "Load more" can reach one.
+    const firstPage = Array.from({ length: 50 }, (_, i) =>
+      aDocument({ filename: `p1-${i}.pdf`, status: "failed", failureReason: "parse_error" }),
+    );
+    bff.on("GET", "/api/documents", (request) =>
+      request.query.get("cursor") === "page-2"
+        ? jsonResponse(200, { items: [policy], nextCursor: null })
+        : jsonResponse(200, { items: [terms, ...firstPage], nextCursor: "page-2" }),
+    );
+    const { u, picker } = await openPicker();
+    await within(picker).findByRole("checkbox", { name: "terms.pdf" });
+
+    await u.click(within(picker).getByRole("button", { name: "Load more" }));
+
+    expect(await within(picker).findByRole("checkbox", { name: "policy.pdf" })).toBeInTheDocument();
+    expect(within(picker).queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+
+  it("caps the Scope at 10 Documents and says so", async () => {
+    const many = Array.from({ length: 11 }, (_, i) =>
+      aDocument({ filename: `doc-${i + 1}.pdf`, status: "ready", chunkCount: 1 }),
+    );
+    listing(...many);
+    const { u, picker } = await openPicker();
+    await within(picker).findByRole("checkbox", { name: "doc-11.pdf" });
+
+    for (const doc of many.slice(0, 10)) {
+      await u.click(within(picker).getByRole("checkbox", { name: doc.filename }));
+    }
+
+    expect(within(picker).getByRole("checkbox", { name: "doc-11.pdf" })).toBeDisabled();
+    expect(within(picker).getByRole("checkbox", { name: "doc-1.pdf" })).toBeEnabled();
+    expect(within(picker).getByText(/at most 10 documents/i)).toBeInTheDocument();
+  });
+
+  it("drops Documents from the Scope once they are gone from the list", async () => {
+    let listed = [policy, terms];
+    bff.on("GET", "/api/documents", () => jsonResponse(200, { items: listed, nextCursor: null }));
+    bff.on("DELETE", `/api/documents/${policy.id}`, () => {
+      listed = [terms];
+      return new Response(null, { status: 204 });
+    });
+    answering(() => jsonResponse(200, answered));
+    const { u, picker } = await openPicker();
+    await u.click(await within(picker).findByRole("checkbox", { name: "policy.pdf" }));
+    await u.click(within(picker).getByRole("checkbox", { name: "terms.pdf" }));
+    const header = screen.getByRole("banner");
+
+    await u.click(within(header).getByRole("button", { name: "Documents" }));
+    await u.click(
+      within(await findRow("policy.pdf")).getByRole("button", { name: "Delete policy.pdf" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("cell", { name: "policy.pdf" })).toBeNull());
+    await u.click(within(header).getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByRole("button", { name: "1 document" })).toBeInTheDocument();
+    await u.type(await screen.findByRole("textbox", { name: "Question" }), "Deductible?{Enter}");
+    await screen.findByText(/The deductible is EUR 150/);
+    expect(askCalls().map((r) => r.body)).toEqual([
+      { question: "Deductible?", documentIds: [terms.id] },
+    ]);
+  });
+});
+
+describe("ask errors", () => {
+  it("removes Documents deleted meanwhile from the Scope after a 404 and says so", async () => {
+    const terms = aDocument({ filename: "terms.pdf", status: "ready", chunkCount: 2 });
+    let listed = [policy, terms];
+    bff.on("GET", "/api/documents", () => jsonResponse(200, { items: listed, nextCursor: null }));
+    answering(() => {
+      // Someone else deleted policy.pdf between loading the picker and asking.
+      listed = [terms];
+      return jsonResponse(404, {
+        error: { code: "not_found", message: `Documents not found: ${policy.id}` },
+      });
+    });
+    const u = user();
+    const question = await openAsk();
+    await u.click(screen.getByRole("button", { name: "All documents" }));
+    await u.click(await screen.findByRole("checkbox", { name: "policy.pdf" }));
+    await u.click(screen.getByRole("checkbox", { name: "terms.pdf" }));
+
+    await u.type(question, "Deductible?{Enter}");
+
+    expect(
+      await screen.findByText(/no longer exist and were removed from the scope/i),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "1 document" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove policy.pdf from Scope" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "502",
+      () => jsonResponse(502, { error: { code: "upstream_error", message: "Model detail" } }),
+    ],
+    ["400", () => jsonResponse(400, { error: { code: "validation_error", message: "Bad" } })],
+    ["500", () => jsonResponse(500, { error: { code: "internal", message: "Stack detail" } })],
+    [
+      "a network failure",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ])("shows a generic message inline after %s", async (_label, respond) => {
+    listing(policy);
+    answering(respond);
+    const u = user();
+    await u.type(await openAsk(), "Deductible?{Enter}");
+
+    expect(await screen.findByText(/could not answer this question/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [503, "transient"],
+    [504, "upstream_timeout"],
+  ])(
+    "offers a retry of the same Question after %i, inline instead of in the banner",
+    async (status, code) => {
+      listing(policy);
+      answering(() => jsonResponse(status, { error: { code, message: "Upstream detail" } }));
+      const u = user();
+      const question = await openAsk();
+      await u.type(question, "Deductible?{Enter}");
+
+      expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+
+      answering(() => jsonResponse(200, answered));
+      await u.type(question, " edited");
+      await u.click(screen.getByRole("button", { name: "Retry" }));
+
+      await screen.findByText(/The deductible is EUR 150/);
+      expect(askCalls().map((r) => r.body)).toEqual([
+        { question: "Deductible?" },
+        { question: "Deductible?" },
+      ]);
+    },
+  );
 });
