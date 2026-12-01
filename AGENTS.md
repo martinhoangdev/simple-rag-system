@@ -34,7 +34,7 @@ src/
 
 - Imports flow `api -> {ingestion, retrieval} -> shared`. `ingestion` and `retrieval` are independent siblings; code both need moves to `shared`.
 - Handlers stay thin: business logic lives in `ingestion/` and `retrieval/`, so HTTP routes and MCP tools are interchangeable adapters.
-- `web` imports types only: `AppType` from `api/http` and `shared/schemas`.
+- `web` imports `AppType` (type only) from `api/http` and types and values from `shared/schemas`, nothing else; code in `shared/schemas` stays browser-safe (no Node APIs, no `shared/errors.ts`).
 
 ## TypeScript
 
