@@ -1,6 +1,7 @@
-import { APIConnectionError, APIError, AzureOpenAI } from "openai";
+import { AzureOpenAI } from "openai";
 import { z } from "zod";
-import { TransientError, UpstreamError } from "../errors.ts";
+import { UpstreamError } from "../errors.ts";
+import { toAppError } from "./azure-openai-errors.ts";
 import type { Embedder } from "./embedder.ts";
 
 export type AzureOpenAIEmbedderOptions = {
@@ -20,7 +21,7 @@ const embeddingsResponseSchema = z.object({
   ),
 });
 
-// The only code that imports the openai package (ADR 0002).
+// With azure-openai-chat-model.ts, the only code that imports the openai package (ADR 0002).
 export class AzureOpenAIEmbedder implements Embedder {
   readonly model: string;
   readonly dims: number;
@@ -73,33 +74,4 @@ export class AzureOpenAIEmbedder implements Embedder {
     }
     return ordered.map((item) => item.embedding);
   }
-}
-
-// Messages name the status only: SDK messages can echo request details.
-function toAppError(error: unknown): Error {
-  if (error instanceof APIConnectionError) {
-    return new TransientError("Azure OpenAI unreachable", { cause: error });
-  }
-  if (error instanceof APIError && error.status !== undefined) {
-    if (error.status === 429 || error.status >= 500) {
-      const retryAfterMs = retryAfterOf(error.headers);
-      return new TransientError(`Azure OpenAI answered ${error.status}`, {
-        cause: error,
-        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-      });
-    }
-    return new UpstreamError(`Azure OpenAI answered ${error.status}`, { cause: error });
-  }
-  return error instanceof Error ? error : new UpstreamError("Azure OpenAI call failed");
-}
-
-function retryAfterOf(headers: Headers | undefined): number | undefined {
-  const ms = Number(headers?.get("retry-after-ms"));
-  if (Number.isFinite(ms) && ms > 0) return ms;
-  const value = headers?.get("retry-after");
-  if (!value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return seconds * 1000;
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }

@@ -3,7 +3,14 @@ import { startIngestionWorker } from "../../ingestion/bullmq-ingestion-queue.ts"
 import { processIngestionJob } from "../../ingestion/process-ingestion-job.ts";
 import { parseEnv } from "../../shared/env.ts";
 import { createLogger } from "../../shared/logger.ts";
-import { createEmbedder, openInfrastructure, redisOf, UPLOAD_TEMP_DIR } from "../compose.ts";
+import {
+  createChatModel,
+  createEmbedder,
+  openInfrastructure,
+  redisOf,
+  UPLOAD_TEMP_DIR,
+} from "../compose.ts";
+import { createAnswerServices } from "./answer-services.ts";
 import { createApp } from "./app.ts";
 import { createDocumentServices } from "./document-services.ts";
 
@@ -42,6 +49,15 @@ try {
       queue,
       embeddingModel: embedder.model,
       tempDir: UPLOAD_TEMP_DIR,
+    }),
+    createAnswerServices({
+      corpus,
+      embedder,
+      chatModel: createChatModel(env),
+      contextChunks: env.ANSWER_CONTEXT_CHUNKS,
+      minSimilarity: env.ANSWER_MIN_SIMILARITY,
+      maxOutputTokens: env.ANSWER_MAX_OUTPUT_TOKENS,
+      logger,
     }),
   );
   const server = serve({ fetch: app.fetch, port: env.PORT, hostname: "127.0.0.1" }, (info) => {

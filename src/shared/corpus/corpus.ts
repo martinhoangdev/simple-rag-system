@@ -66,7 +66,11 @@ export type SearchHit = {
   documentId: string;
   index: number;
   text: string;
+  // The RRF score in hybrid mode, the adapter's native score otherwise. Only the order is contractual.
   score: number;
+  // Cosine similarity from the vector leg, absent on lexical-only hits. Unlike the rank-based RRF
+  // score it says how relevant the best hit is, so the grounding gate reads it (ADR 0008).
+  similarity?: number;
   citation: Citation;
 };
 

@@ -5,9 +5,18 @@ import { validator } from "hono/validator";
 import { z } from "zod";
 import type { UploadFile } from "../../ingestion/upload-documents.ts";
 import { MAX_LIST_LIMIT } from "../../shared/corpus/corpus-rules.ts";
-import { ConflictError, NotFoundError, ValidationError } from "../../shared/errors.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  TransientError,
+  UpstreamError,
+  UpstreamTimeoutError,
+  ValidationError,
+} from "../../shared/errors.ts";
+import { answerRequestSchema } from "../../shared/schemas/answer.ts";
 import type { ErrorBody } from "../../shared/schemas/error.ts";
 import { MAX_UPLOAD_FILE_BYTES, MAX_UPLOAD_FILES } from "../../shared/schemas/upload.ts";
+import type { AnswerServices } from "./answer-services.ts";
 import type { DocumentServices } from "./document-services.ts";
 
 // Every byte the largest legal upload can need, plus room for multipart framing; anything bigger
@@ -28,7 +37,7 @@ function parseWith<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
 }
 
 // Thin adapter: validates input, calls a service, maps errors (AGENTS.md).
-export function createApp(services: DocumentServices) {
+export function createApp(services: DocumentServices, answerServices: AnswerServices) {
   const documents = new Hono()
     .post(
       "/",
@@ -80,8 +89,20 @@ export function createApp(services: DocumentServices) {
       },
     );
 
+  const answers = new Hono().post(
+    "/",
+    validator("json", (value) => parseWith(answerRequestSchema, value)),
+    async (c) => {
+      const { question, documentIds } = c.req.valid("json");
+      return c.json(
+        await answerServices.answer(documentIds ? { question, documentIds } : { question }),
+      );
+    },
+  );
+
   return new Hono()
     .route("/api/documents", documents)
+    .route("/api/answers", answers)
     .notFound((c) =>
       c.json({ error: { code: "not_found", message: "No such route" } } satisfies ErrorBody, 404),
     )
@@ -95,7 +116,7 @@ export function createApp(services: DocumentServices) {
 export type AppType = ReturnType<typeof createApp>;
 
 function toHttpError(error: Error): {
-  status: 400 | 404 | 409 | 500;
+  status: 400 | 404 | 409 | 500 | 502 | 503 | 504;
   code: string;
   message: string;
 } {
@@ -105,6 +126,14 @@ function toHttpError(error: Error): {
     return { status: 404, code: error.code, message: error.message };
   if (error instanceof ConflictError)
     return { status: 409, code: error.code, message: error.message };
+  // Codes tell the client what happened; messages stay generic because upstream text can echo
+  // request details.
+  if (error instanceof UpstreamError)
+    return { status: 502, code: error.code, message: "A dependency returned an unusable answer" };
+  if (error instanceof TransientError)
+    return { status: 503, code: error.code, message: "A dependency is temporarily unavailable" };
+  if (error instanceof UpstreamTimeoutError)
+    return { status: 504, code: error.code, message: "A dependency did not answer in time" };
   // Hono's own 4xx, such as a malformed JSON body.
   if (error instanceof HTTPException && error.status < 500) {
     return { status: 400, code: "validation_error", message: "Invalid request" };

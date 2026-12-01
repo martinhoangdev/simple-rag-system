@@ -2,6 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Logger } from "pino";
 import { BullMqIngestionQueue, type RedisConnection } from "../ingestion/bullmq-ingestion-queue.ts";
+import { AzureOpenAIChatModel } from "../shared/ai/azure-openai-chat-model.ts";
 import { AzureOpenAIEmbedder } from "../shared/ai/azure-openai-embedder.ts";
 import { createElasticClient } from "../shared/elastic/client.ts";
 import { ElasticCorpus } from "../shared/elastic/elastic-corpus.ts";
@@ -23,6 +24,15 @@ export function createEmbedder(env: Env): AzureOpenAIEmbedder {
     deployment: env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT,
     dims: env.EMBEDDING_DIMS,
     batchSize: env.EMBEDDING_BATCH_SIZE,
+  });
+}
+
+export function createChatModel(env: Env): AzureOpenAIChatModel {
+  return new AzureOpenAIChatModel({
+    endpoint: env.AZURE_OPENAI_ENDPOINT,
+    apiKey: env.AZURE_OPENAI_API_KEY,
+    apiVersion: env.AZURE_OPENAI_API_VERSION,
+    deployment: env.AZURE_OPENAI_CHAT_DEPLOYMENT,
   });
 }
 

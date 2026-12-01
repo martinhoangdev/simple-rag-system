@@ -315,7 +315,7 @@ export class ElasticCorpus implements CorpusStore, CorpusSearch {
     filter: SearchFilter | undefined,
     size: number,
   ): Promise<SearchHit[]> {
-    return this.#searchChunks({
+    const hits = await this.#searchChunks({
       size,
       knn: {
         field: "embedding",
@@ -327,6 +327,8 @@ export class ElasticCorpus implements CorpusStore, CorpusSearch {
         num_candidates: Math.max(100, size * 10),
       },
     });
+    // ES reports cosine as (1 + cosine) / 2; the grounding gate thresholds on cosine itself.
+    return hits.map((hit) => ({ ...hit, similarity: 2 * hit.score - 1 }));
   }
 
   async #searchChunks(

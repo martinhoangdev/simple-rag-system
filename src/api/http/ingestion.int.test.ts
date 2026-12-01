@@ -55,6 +55,7 @@ beforeEach(async () => {
   });
   app = createApp(
     createDocumentServices({ corpus, queue, embeddingModel: embedder.model, tempDir }),
+    { answer: () => Promise.reject(new Error("answering is not used here")) },
   );
 });
 

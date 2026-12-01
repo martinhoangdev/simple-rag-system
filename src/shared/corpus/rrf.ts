@@ -31,7 +31,8 @@ export function fuseHits(
   vector: readonly SearchHit[],
   k: number,
 ): SearchHit[] {
-  const byId = new Map([...vector, ...lexical].map((hit) => [hit.chunkId, hit]));
+  // Vector hits win, so a Chunk found by both retrievers keeps its similarity.
+  const byId = new Map([...lexical, ...vector].map((hit) => [hit.chunkId, hit]));
   return rrf([lexical.map((hit) => hit.chunkId), vector.map((hit) => hit.chunkId)])
     .slice(0, k)
     .flatMap(({ id, score }) => {

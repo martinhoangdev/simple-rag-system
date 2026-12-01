@@ -27,7 +27,7 @@ Out of scope: the Ask view in the web UI, the MCP tool, multi-turn conversations
    - If only part of the **Question** is supported, answer that part and name the unsupported part.
    - If **Sources** conflict, present each value with its own citation and do not choose.
    - If nothing supports an **Answer**, set `answerable: false`.
-6. Call `ChatModel.complete` with temperature 0 and a strict JSON schema. Expected output, parsed with zod:
+6. Call `ChatModel.complete` with a strict JSON schema and no `temperature`: reasoning deployments such as `gpt-6.1-sol` may reject sampling parameters, so the deployment default applies. Expected output, parsed with zod:
    ```ts
    { answerable: boolean; answer: string; sourceNumbers: number[] }
    ```
@@ -107,7 +107,6 @@ export interface ChatModel {
     system: string;
     user: string;
     jsonSchema: { name: string; schema: Record<string, unknown> };
-    temperature: number;
     maxOutputTokens: number;
   }): Promise<string>;
 }
@@ -124,7 +123,7 @@ New variables in `.env.example`, parsed by `src/shared/env.ts`:
 | `AZURE_OPENAI_CHAT_DEPLOYMENT` | `gpt-6.1-sol` | swappable; the same EU resource as embeddings |
 | `ANSWER_CONTEXT_CHUNKS` | `8` | hits passed to the model |
 | `ANSWER_MIN_SIMILARITY` | provisional; set from the first `pnpm eval` run | gate threshold on cosine similarity |
-| `ANSWER_MAX_OUTPUT_TOKENS` | `1000` | |
+| `ANSWER_MAX_OUTPUT_TOKENS` | `2000` | room for reasoning tokens if the deployment counts them against the cap |
 
 The 30 s model timeout and the single retry are constants in the adapter and the service.
 

@@ -166,16 +166,26 @@ export class InMemoryCorpus implements CorpusStore, CorpusSearch {
       case "lexical":
         return this.#rank(matches, lexicalScorer(q.text), q.k);
       case "vector":
-        return this.#rank(matches, (stored) => cosineScore(q.embedding, stored.embedding), q.k);
+        return this.#vector(matches, q.embedding, q.k);
       case "hybrid": {
         const size = hybridCandidates(q.k);
         return fuseHits(
           this.#rank(matches, lexicalScorer(q.text), size),
-          this.#rank(matches, (stored) => cosineScore(q.embedding, stored.embedding), size),
+          this.#vector(matches, q.embedding, size),
           q.k,
         );
       }
     }
+  }
+
+  #vector(
+    matches: (stored: StoredChunk) => boolean,
+    embedding: readonly number[],
+    size: number,
+  ): SearchHit[] {
+    return this.#rank(matches, (stored) => cosineScore(embedding, stored.embedding), size).map(
+      (hit) => ({ ...hit, similarity: 2 * hit.score - 1 }),
+    );
   }
 
   #rank(

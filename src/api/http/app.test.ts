@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryIngestionQueue } from "../../ingestion/in-memory-ingestion-queue.ts";
 import { InMemoryCorpus } from "../../shared/corpus/in-memory-corpus.ts";
 import { errorBodySchema } from "../../shared/schemas/error.ts";
+import type { AnswerServices } from "./answer-services.ts";
 import { createApp } from "./app.ts";
 import { createDocumentServices, type DocumentServices } from "./document-services.ts";
 
@@ -14,6 +15,11 @@ let services: DocumentServices;
 let app: ReturnType<typeof createApp>;
 
 let tick = 0;
+
+// Answering has its own route tests (answers.test.ts).
+const noAnswers: AnswerServices = {
+  answer: () => Promise.reject(new Error("answering is not used here")),
+};
 
 beforeEach(async () => {
   tempDir = await mkdtemp(join(tmpdir(), "app-test-"));
@@ -27,7 +33,7 @@ beforeEach(async () => {
     embeddingModel: "m",
     tempDir,
   });
-  app = createApp(services);
+  app = createApp(services, noAnswers);
 });
 
 afterEach(async () => {
@@ -174,12 +180,15 @@ describe("DELETE /api/documents", () => {
 
 describe("errors", () => {
   it("hides unexpected errors behind a generic 500", async () => {
-    const failing = createApp({
-      ...services,
-      list: async () => {
-        throw new Error("secret detail from ES");
+    const failing = createApp(
+      {
+        ...services,
+        list: async () => {
+          throw new Error("secret detail from ES");
+        },
       },
-    });
+      noAnswers,
+    );
 
     const response = await failing.request("/api/documents");
 

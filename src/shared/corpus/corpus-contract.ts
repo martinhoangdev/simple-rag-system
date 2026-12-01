@@ -203,6 +203,48 @@ export function describeCorpusContract(name: string, makeAdapter: MakeContractAd
       });
     });
 
+    describe("search similarity", () => {
+      const vectors = {
+        orthogonal: [1, 0, 0, 0],
+        exact: [0, 1, 0, 0],
+        close: [0.2, 0.9, 0.1, 0],
+      };
+
+      it.each(["vector", "hybrid"] as const)(
+        "carries the cosine similarity of the vector leg on %s hits, highest for an identical vector",
+        async (mode) => {
+          const id = await readyDocument(corpus, newDocument("policy"), [
+            chunk("orthogonal clause", {}, vectors.orthogonal),
+            chunk("exact clause", {}, vectors.exact),
+            chunk("close clause", {}, vectors.close),
+          ]);
+
+          const hits = await corpus.search({
+            mode,
+            text: "clause",
+            embedding: vectors.exact,
+            k: 3,
+          });
+
+          const similarity = (index: number) =>
+            hits.find((hit) => hit.chunkId === `${id}:${index}`)?.similarity ?? Number.NaN;
+          expect(similarity(1)).toBeGreaterThan(similarity(2));
+          expect(similarity(2)).toBeGreaterThan(similarity(0));
+          // Cosine 0, not ES's (1 + cosine) / 2 = 0.5; int8 quantization makes it approximate.
+          expect(similarity(0)).toBeLessThan(0.25);
+        },
+      );
+
+      it("carries no similarity on lexical hits", async () => {
+        await readyDocument(corpus, newDocument("policy"), [chunk("exact clause")]);
+
+        const hits = await corpus.search({ mode: "lexical", text: "clause", k: 3 });
+
+        expect(hits).toHaveLength(1);
+        expect(hits[0]).not.toHaveProperty("similarity");
+      });
+    });
+
     describe("search filters", () => {
       const query = { mode: "hybrid", text: "clause", embedding: [1, 0, 0, 0], k: 10 } as const;
       let pdf: string;

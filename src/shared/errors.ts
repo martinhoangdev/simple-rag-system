@@ -51,3 +51,10 @@ export class UpstreamError extends AppError {
     super("upstream_error", message, options);
   }
 }
+
+// A dependency did not answer in time (e.g. the 30 s chat call); the client may try again.
+export class UpstreamTimeoutError extends AppError {
+  constructor(message: string, options?: ErrorOptions) {
+    super("upstream_timeout", message, options);
+  }
+}
