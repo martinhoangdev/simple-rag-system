@@ -23,3 +23,21 @@ _Avoid_: Task, import, processing
 **Flush**:
 Removing every **Document**, every **Chunk** and every pending **Ingestion job**, leaving an empty **Corpus**.
 _Avoid_: Reset, wipe, purge, clear
+
+## Retrieval
+
+**Question**:
+One natural-language request from a user, answered on its own without reference to earlier **Questions**, optionally limited to chosen **Documents**.
+_Avoid_: Query, prompt, message, chat
+
+**Answer**:
+The reply to a **Question**, stated only from **Chunks** in the **Corpus**, never from general or trained knowledge, with every claim tied to a **Source**. It may cover only part of a **Question** if it names the part the **Corpus** does not support.
+_Avoid_: Response, completion, reply
+
+**Source**:
+A **Chunk** that an **Answer** cites as support for a claim.
+_Avoid_: Reference, evidence, context
+
+**Unanswerable**:
+The outcome of a **Question** when no **Chunk** in the **Corpus** supports an **Answer**; the user is told so instead of receiving one.
+_Avoid_: No result, fallback, refusal, "I don't know"

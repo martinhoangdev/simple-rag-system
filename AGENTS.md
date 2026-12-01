@@ -63,7 +63,7 @@ Embedding and generation go through the `Embedder` and `ChatModel` interfaces in
 
 ## Frontend
 
-Vite + React, TanStack Query for server state, Tailwind, the Hono RPC client (`hc<AppType>`) for typed calls, answers streamed over SSE (`streamSSE`).
+Vite + React, TanStack Query for server state, Tailwind, the Hono RPC client (`hc<AppType>`) for typed calls, answers returned as JSON after server-side validation (streaming over SSE comes later, ADR 0008).
 
 ## Data privacy
 
