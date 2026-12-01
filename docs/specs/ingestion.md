@@ -20,9 +20,9 @@ Index bootstrap: on API startup, and via `pnpm es:setup`, the app idempotently c
 
 ## Ingestion flow
 
-1. `POST /api/documents` receives multipart files. The BFF checks file count, extension, MIME type and size against the limits in `shared/schemas`.
+1. `POST /api/documents` receives multipart files (field `files`). The BFF checks file count, extension, MIME type and size against the limits in `shared/schemas/upload.ts`. The extension decides the format; the MIME type (parameters such as `charset` ignored) must be `application/pdf` for `.pdf`, `text/plain` for `.txt`, and `text/markdown`, `text/x-markdown` or `text/plain` for `.md`, because browsers often lack a Markdown type.
 2. For each accepted file, `ingestion` computes the sha256, writes the bytes to the OS temp dir and registers the **Document** through `CorpusStore.register` (`_id = sha256`, `op_type: create`, `status: queued`).
-   - A conflict on an existing `failed` **Document** replaces it (outcome `replaced_failed`). The old failed BullMQ job is removed before enqueueing, because BullMQ ignores `add` for a `jobId` it still holds.
+   - A conflict on an existing `failed` **Document** replaces it (outcome `replaced_failed`). The old failed BullMQ job is removed before enqueueing, because BullMQ ignores `add` for a `jobId` it still holds. The **Document** turns `failed` a moment before its job leaves `active`, so the upload retries removal for up to about 5 s until the job settles.
    - A conflict on any other status returns outcome `duplicate` with the existing ID. If the existing **Document** is `queued`, the job is enqueued anyway (BullMQ ignores an existing `jobId`) and the temp file is kept only if the job points at it; this heals a `queued` **Document** left without a job, for example after a lost create response. Otherwise the temp file is deleted.
 3. The **Ingestion job** is enqueued on queue `ingestion` with `jobId = documentId` and data `{ documentId, tempPath, filename, mimeType, format }`. No document text goes into Redis.
 4. The response is `202` with one outcome per file.
@@ -167,6 +167,7 @@ Both `text` and `embedding` are indexed so hybrid retrieval works later without 
 | Redis | `REDIS_URL`, `REDIS_PASSWORD` |
 | Azure OpenAI | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` |
 | Ingestion | `EMBEDDING_DIMS`, `EMBEDDING_BATCH_SIZE`, `INGESTION_CONCURRENCY`, `CHUNK_SIZE_TOKENS`, `CHUNK_OVERLAP_TOKENS` |
+| API server | `PORT` (default 3000, bound to 127.0.0.1), `LOG_LEVEL` (default `info`) |
 
 Upload limits (20 MB per file, 10 files per request, allowed extensions and MIME types) are constants in `shared/schemas`, not env, so the server and the React client share one source.
 
@@ -180,6 +181,8 @@ Upload limits (20 MB per file, 10 files per request, allowed extensions and MIME
 | ES client, mappings, index bootstrap, `ElasticCorpus` adapter | `src/shared/elastic/` |
 | `Embedder` interface, Azure OpenAI adapter (`openai` package, `AzureOpenAI`) | `src/shared/ai/` |
 | Upload limits, request and response schemas | `src/shared/schemas/` |
+| `IngestionQueue` port, BullMQ adapter and worker, in-memory fake | `src/ingestion/` |
+| Composition root, server entry, `es:setup`, `es:reset`, `smoke:embed` | `src/api/compose.ts`, `src/api/http/server.ts`, `src/api/cli/` |
 
 ## Privacy
 
@@ -189,7 +192,7 @@ Logs carry `documentId`, counts, durations and status. Filenames, document text,
 
 - Unit (`*.test.ts`, no Docker): chunker, parsers, upload validation, route handlers with fake services, the ingestion flow and worker retry classification against `InMemoryCorpus` (with injected faults).
 - Contract: `src/shared/corpus/corpus-contract.ts` runs the same cases against `InMemoryCorpus` (unit) and `ElasticCorpus` (integration, unique namespace per test).
-- Fixtures: synthetic PDFs generated with `pdf-lib` by a committed script, including one image-only PDF for `no_text_layer`; synthetic `.md` and `.txt`, including a Windows-1250 file for `invalid_encoding`.
+- Fixtures: synthetic PDFs built in memory with `pdf-lib` by `src/ingestion/test-fixtures.ts`, including one image-only PDF for `no_text_layer`; synthetic `.md` and `.txt`, including Windows-1250 bytes for `invalid_encoding`. No binary fixture is committed.
 - Integration (`*.int.test.ts`, compose ES and Redis, unique index per test, `FakeEmbedder` with deterministic vectors): full ingest of each format, list and pagination, single and bulk delete, delete during processing, flush, duplicate and concurrent duplicate upload, replace of a failed **Document**.
 - Manual smoke: `pnpm smoke:embed` makes one real Azure OpenAI call.
 

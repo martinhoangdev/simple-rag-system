@@ -1,0 +1,3 @@
+# msgpackr-extract is an optional native speedup for BullMQ; the pure JS fallback is enough.
+allowBuilds:
+  msgpackr-extract: false

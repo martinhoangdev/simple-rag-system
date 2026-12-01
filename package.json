@@ -10,16 +10,30 @@
     "check": "biome check . && tsc --noEmit",
     "fix": "biome check --write .",
     "test": "vitest run --project unit",
-    "test:int": "vitest run --project int --passWithNoTests"
+    "test:int": "vitest run --project int --passWithNoTests",
+    "dev": "node --env-file=.env --watch src/api/http/server.ts",
+    "start": "node --env-file=.env src/api/http/server.ts",
+    "es:setup": "node --env-file=.env src/api/cli/es-setup.ts",
+    "es:reset": "node --env-file=.env src/api/cli/es-reset.ts",
+    "smoke:embed": "node --env-file=.env src/api/cli/smoke-embed.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@types/node": "26.6.11",
+    "pdf-lib": "1.17.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
   "dependencies": {
     "@elastic/elasticsearch": "9.5.1",
+    "@hono/node-server": "2.1.11",
+    "bullmq": "6.7.10",
+    "hono": "4.13.23",
+    "ioredis": "6.1.0",
+    "js-tiktoken": "1.0.21",
+    "openai": "7.65.0",
+    "pino": "10.4.0",
+    "unpdf": "2.2.3",
     "zod": "4.6.7"
   }
 }

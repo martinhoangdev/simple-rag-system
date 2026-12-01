@@ -23,6 +23,10 @@ const envSchema = z
     INGESTION_CONCURRENCY: positiveInt.default(2),
     CHUNK_SIZE_TOKENS: positiveInt.default(500),
     CHUNK_OVERLAP_TOKENS: z.coerce.number().int().nonnegative().default(75),
+    PORT: positiveInt.default(3000),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
   })
   .refine((env) => env.CHUNK_OVERLAP_TOKENS < env.CHUNK_SIZE_TOKENS, {
     path: ["CHUNK_OVERLAP_TOKENS"],
@@ -42,6 +46,14 @@ export type ElasticEnv = z.infer<typeof elasticEnvSchema>;
 // For tools and integration tests that talk to Elasticsearch only and must not demand Azure keys.
 export function parseElasticEnv(source: Readonly<Record<string, string | undefined>>): ElasticEnv {
   return parseWith(elasticEnvSchema, source);
+}
+
+const redisEnvSchema = z.object({ REDIS_URL: z.url(), REDIS_PASSWORD: z.string().min(1) });
+export type RedisEnv = z.infer<typeof redisEnvSchema>;
+
+// For integration tests that need the queue but no Azure keys.
+export function parseRedisEnv(source: Readonly<Record<string, string | undefined>>): RedisEnv {
+  return parseWith(redisEnvSchema, source);
 }
 
 function parseWith<T extends z.ZodType>(

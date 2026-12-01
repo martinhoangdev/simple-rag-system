@@ -24,6 +24,8 @@ describe("parseEnv", () => {
     expect(env.INGESTION_CONCURRENCY).toBe(2);
     expect(env.CHUNK_SIZE_TOKENS).toBe(500);
     expect(env.CHUNK_OVERLAP_TOKENS).toBe(75);
+    expect(env.PORT).toBe(3000);
+    expect(env.LOG_LEVEL).toBe("info");
   });
 
   it("ignores variables it does not define", () => {
