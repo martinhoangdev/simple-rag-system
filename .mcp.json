@@ -3,6 +3,10 @@
     "simple-rag": {
       "command": "pnpm",
       "args": ["--silent", "mcp"]
+    },
+    "pg-procedures": {
+      "command": "pnpm",
+      "args": ["--silent", "mcp:procedures"]
     }
   }
 }

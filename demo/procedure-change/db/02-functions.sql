@@ -1,6 +1,8 @@
 -- Functions and procedures the demo agent finds and changes.
 -- Every routine takes its reference date as a parameter (no now()), so a dry run compares
 -- the old and new definition on identical inputs.
+-- Objects belong to poistenie_owner (00-roles.sh): mcp_agent reads them and changes them only through change_control.
+SET ROLE poistenie_owner;
 SET search_path = poistenie;
 
 -- Age in whole years at a given date.

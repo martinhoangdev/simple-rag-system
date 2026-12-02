@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseElasticEnv, parseEnv } from "./env.ts";
+import { parseElasticEnv, parseEnv, parseProceduresEnv } from "./env.ts";
 import { ConfigError } from "./errors.ts";
 
 const complete = {
@@ -70,6 +70,30 @@ describe("parseElasticEnv", () => {
       ES_USERNAME: "elastic",
       ES_PASSWORD: "es-secret-value",
     });
+  });
+});
+
+describe("parseProceduresEnv", () => {
+  const url = "postgres://mcp_agent:pg-secret-value@127.0.0.1:5434/poistovna";
+
+  it("reads the demo database URL without requiring the other variables", () => {
+    const env = parseProceduresEnv({ PROCEDURES_PG_URL: url });
+
+    expect(env).toEqual({ PROCEDURES_PG_URL: url, LOG_LEVEL: "info" });
+  });
+
+  it("fails naming PROCEDURES_PG_URL when it is missing or not a Postgres URL", () => {
+    for (const source of [{}, { PROCEDURES_PG_URL: "http://pg-secret-value@host" }]) {
+      const error = captureError(() => parseProceduresEnv(source));
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(error.message).toContain("PROCEDURES_PG_URL");
+      expect(error.message).not.toContain("pg-secret-value");
+    }
+  });
+
+  it("is not needed by the main server", () => {
+    expect(() => parseEnv(complete)).not.toThrow();
   });
 });
 

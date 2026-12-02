@@ -1,4 +1,6 @@
 -- Synthetic data. setseed makes every fresh database identical, so dry-run numbers repeat across demos.
+-- Objects belong to poistenie_owner (00-roles.sh): mcp_agent reads them and changes them only through change_control.
+SET ROLE poistenie_owner;
 SET search_path = poistenie;
 SELECT setseed(0.4242);
 

@@ -3,6 +3,10 @@ import { ConfigError } from "./errors.ts";
 
 const positiveInt = z.coerce.number().int().positive();
 
+const logLevelSchema = z
+  .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+  .default("info");
+
 const elasticEnvShape = {
   ES_URL: z.url(),
   ES_USERNAME: z.string().min(1),
@@ -30,9 +34,7 @@ const envSchema = z
     SEARCH_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.3),
     SEARCH_DEFAULT_K: positiveInt.max(20).default(8),
     PORT: positiveInt.default(3000),
-    LOG_LEVEL: z
-      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-      .default("info"),
+    LOG_LEVEL: logLevelSchema,
   })
   .refine((env) => env.CHUNK_OVERLAP_TOKENS < env.CHUNK_SIZE_TOKENS, {
     path: ["CHUNK_OVERLAP_TOKENS"],
@@ -60,6 +62,20 @@ export type RedisEnv = z.infer<typeof redisEnvSchema>;
 // For integration tests that need the queue but no Azure keys.
 export function parseRedisEnv(source: Readonly<Record<string, string | undefined>>): RedisEnv {
   return parseWith(redisEnvSchema, source);
+}
+
+const proceduresEnvSchema = z.object({
+  PROCEDURES_PG_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  LOG_LEVEL: logLevelSchema,
+});
+export type ProceduresEnv = z.infer<typeof proceduresEnvSchema>;
+
+// For the pg-procedures MCP server: the demo database only, no Elasticsearch, Redis or Azure.
+// Kept out of parseEnv, so the HTTP server and simple-rag start without it.
+export function parseProceduresEnv(
+  source: Readonly<Record<string, string | undefined>>,
+): ProceduresEnv {
+  return parseWith(proceduresEnvSchema, source);
 }
 
 function parseWith<T extends z.ZodType>(

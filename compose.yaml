@@ -79,6 +79,8 @@ services:
     environment:
       POSTGRES_DB: poistovna
       POSTGRES_PASSWORD: ${DEMO_PG_PASSWORD:?set DEMO_PG_PASSWORD in .env}
+      # Read by db/00-roles.sh for the mcp_agent login of the pg-procedures MCP server.
+      DEMO_PG_MCP_PASSWORD: ${DEMO_PG_MCP_PASSWORD:?set DEMO_PG_MCP_PASSWORD in .env}
     ports:
       - "127.0.0.1:5434:5432"
     volumes:

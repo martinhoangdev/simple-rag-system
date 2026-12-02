@@ -68,3 +68,28 @@ export class UpstreamTimeoutError extends AppError {
     super("upstream_timeout", message, options);
   }
 }
+
+// Agent-written SQL (forward, revert or a Test case) that Postgres rejected. The demo database is
+// synthetic, so the Postgres message goes back to the agent to fix its SQL.
+export class ProcedureSqlError extends AppError {
+  constructor(postgresMessage: string, options?: ErrorOptions) {
+    super("sql_error", `SQL error: ${postgresMessage}`, options);
+  }
+}
+
+// A Proposal id that change_control does not know.
+export class UnknownProposalError extends NotFoundError {}
+
+// A change-control rule refused the step: apply without a passed Dry run, a stale Proposal,
+// a Rollback blocked by a later Change. The message names the Proposal or Change and is safe to show.
+export class ChangeRefusedError extends ConflictError {}
+
+// A Change id that change_control does not know, or one that is not an apply entry.
+export class UnknownChangeError extends NotFoundError {}
+
+// A Database object the catalog does not have under that kind and name.
+export class UnknownObjectError extends NotFoundError {
+  constructor(kind: string, name: string, options?: ErrorOptions) {
+    super(`Unknown ${kind}: ${name}`, options);
+  }
+}

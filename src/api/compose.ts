@@ -1,12 +1,16 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import pg from "pg";
 import type { Logger } from "pino";
 import { BullMqIngestionQueue, type RedisConnection } from "../ingestion/bullmq-ingestion-queue.ts";
+import type { ChangeControl, ProcedureCatalog } from "../procedure-change/ports.ts";
 import { AzureOpenAIChatModel } from "../shared/ai/azure-openai-chat-model.ts";
 import { AzureOpenAIEmbedder } from "../shared/ai/azure-openai-embedder.ts";
 import { createElasticClient } from "../shared/elastic/client.ts";
 import { ElasticCorpus } from "../shared/elastic/elastic-corpus.ts";
-import type { Env } from "../shared/env.ts";
+import type { Env, ProceduresEnv } from "../shared/env.ts";
+import { PgChangeControl } from "../shared/postgres/pg-change-control.ts";
+import { PgProcedureCatalog } from "../shared/postgres/pg-procedure-catalog.ts";
 
 // The composition root (ADR 0006): the only place that builds concrete adapters.
 
@@ -64,5 +68,35 @@ export async function openInfrastructure(env: Env, logger: Logger): Promise<Infr
       await queue.close();
       await client.close();
     },
+  };
+}
+
+export type ProcedurePorts = {
+  catalog: ProcedureCatalog;
+  changeControl: ChangeControl;
+  close(): Promise<void>;
+};
+
+// The pg-procedures MCP server's ports over the demo database, as mcp_agent. Typing the adapters
+// as the procedure-change ports here is where the compiler checks that they fit.
+export async function openProcedurePorts(env: ProceduresEnv): Promise<ProcedurePorts> {
+  const pool = new pg.Pool({
+    connectionString: env.PROCEDURES_PG_URL,
+    max: 2,
+    // Above the 10 s the change_control functions allow themselves, so theirs fires first.
+    statement_timeout: 15_000,
+    application_name: "pg-procedures-mcp",
+  });
+  // Fail at startup on a wrong URL or password, not on the agent's first tool call.
+  try {
+    await pool.query("SELECT 1");
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+  return {
+    catalog: new PgProcedureCatalog(pool),
+    changeControl: new PgChangeControl(pool),
+    close: () => pool.end(),
   };
 }

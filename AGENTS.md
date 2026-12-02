@@ -24,15 +24,17 @@ src/
   ingestion/       parse, chunk, embed, index uploaded files
   retrieval/       search the Corpus, assemble context, generate answers
   api/http/        Hono BFF: validate input, call a service, map errors
-  api/mcp/         (later) MCP server over the same services
+  api/mcp/         MCP servers: simple-rag over the same services, pg-procedures over procedure-change
+  procedure-change/ ProcedureCatalog + ChangeControl ports, diff, Proposal and Test case schemas
   shared/corpus/   CorpusStore + CorpusSearch ports, InMemoryCorpus, contract suite
   shared/elastic/  ElasticCorpus adapter; the only code that uses the ES client
+  shared/postgres/ PgProcedureCatalog, PgChangeControl; the only code that uses pg
   shared/ai/       Embedder + ChatModel adapters; the only code that imports vendor SDKs
   shared/schemas/  zod schemas shared by server and web
   web/             Vite + React chat UI
 ```
 
-- Imports flow `api -> {ingestion, retrieval} -> shared`. `ingestion` and `retrieval` are independent siblings; code both need moves to `shared`.
+- Imports flow `api -> {ingestion, retrieval, procedure-change} -> shared`. The three are independent siblings; code two of them need moves to `shared`. `shared/postgres` does not import the `procedure-change` ports: its adapters fit them structurally, and `api/compose.ts` is where the compiler checks it.
 - Handlers stay thin: business logic lives in `ingestion/` and `retrieval/`, so HTTP routes and MCP tools are interchangeable adapters.
 - `web` imports `AppType` (type only) from `api/http` and types and values from `shared/schemas`, nothing else; code in `shared/schemas` stays browser-safe (no Node APIs, no `shared/errors.ts`).
 

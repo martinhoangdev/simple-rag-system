@@ -19,6 +19,7 @@
     "es:setup": "node --env-file=.env src/api/cli/es-setup.ts",
     "es:reset": "node --env-file=.env src/api/cli/es-reset.ts",
     "mcp": "node --env-file=.env src/api/mcp/server.ts",
+    "mcp:procedures": "node --env-file=.env src/api/mcp/procedures-server.ts",
     "smoke:embed": "node --env-file=.env src/api/cli/smoke-embed.ts"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.13",
     "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
@@ -47,10 +49,12 @@
     "@radix-ui/react-tooltip": "1.4.1",
     "@tanstack/react-query": "5.108.4",
     "bullmq": "6.7.10",
+    "diff": "9.0.0",
     "hono": "4.13.23",
     "ioredis": "6.1.0",
     "js-tiktoken": "1.0.21",
     "openai": "7.65.0",
+    "pg": "8.23.1",
     "pino": "10.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

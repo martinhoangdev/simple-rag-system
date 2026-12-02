@@ -69,15 +69,17 @@ A **Proposal** is immutable after creation; a different change is a new **Propos
 
 Functions:
 
-1. `propose(targets, forward_sql, revert_sql, rationale, source_chunk_ids) -> id`: records `definitions_before`, runs `forward_sql` in a subtransaction, records `definitions_after`, rolls the subtransaction back. A SQL error rejects the **Proposal** and returns the Postgres message.
+Each function returns `jsonb` and signals refusals with its own SQLSTATE (`CC001` unknown **Proposal**, `CC002` to `CC004` refused step, `CC005` unknown **Change**, `CC010` agent SQL error), which the adapter maps to `AppError` subclasses. Only these four entry points are executable, and only by `mcp_agent`; the helpers are revoked from `PUBLIC`.
+
+1. `propose(targets, forward_sql, revert_sql, rationale, source_chunk_ids) -> { proposalId, definitionsBefore, definitionsAfter }`: records `definitions_before`, runs `forward_sql` in a subtransaction, records `definitions_after`, rolls the subtransaction back. A SQL error rejects the **Proposal** and returns the Postgres message.
 2. `dry_run(id, cases) -> jsonb`: in one subtransaction that is always rolled back:
    1. run every **Test case** and record `before`,
    2. run `forward_sql`, run every case, record `after`,
    3. run `revert_sql`, run every case, record `reverted`, and compare the target definitions with `definitions_before`.
 
    Each case runs inside its own savepoint, so cases do not see each other's writes. When every case ran and the revert restored both the definitions and the `before` results, the **Proposal** becomes `verified`.
-3. `apply(id) -> change_log.id`: only from `verified`, and only when the current target definitions still equal `definitions_before`. Runs `forward_sql` and logs the result.
-4. `rollback(change_id) -> change_log.id`: only for an `apply` entry whose targets no later `apply` touched. Runs `revert_sql` and logs the result.
+3. `apply(id) -> { changeId, proposalId, targets }`: only from `verified`, and only when the current target definitions still equal `definitions_before`. Runs `forward_sql` and logs the result.
+4. `rollback(change_id) -> { changeId, proposalId, targets }`: only for an `apply` entry not rolled back yet, whose targets no later `apply` that is still applied touched. Runs `revert_sql` and logs the result.
 
 ## Tools
 
@@ -178,6 +180,8 @@ Tool errors return `isError: true` with a one-line message:
 | Apply without a passed **Dry run** | `Proposal <id> has not passed a Dry run` |
 | Target changed since the **Proposal** | `Proposal <id> is stale: <targets> changed since it was proposed` |
 | Rollback blocked by a later **Change** | `Change <id> touches <targets> after this one; roll it back first` |
+| Rollback of a rolled-back **Change** | `Change <id> is already rolled back` |
+| Unknown **Change** | `Unknown Change: <id>` |
 | Any other failure | `Procedure change failed; see server logs.` |
 
 Postgres messages are returned because the database is synthetic and the agent needs them to fix its SQL.
@@ -190,7 +194,7 @@ Postgres messages are returned because the database is synthetic and the agent n
 | `DEMO_PG_MCP_PASSWORD` | `mcp_agent` password, read by `compose.yaml` |
 | `DEMO_PG_PASSWORD` | superuser password, used by `compose.yaml` and integration tests |
 
-`env.ts` declares `PROCEDURES_PG_URL` optional, so the HTTP server and `simple-rag` start without it; `procedures-server.ts` fails at startup when it is missing.
+`env.ts` reads `PROCEDURES_PG_URL` in its own `parseProceduresEnv` (with `LOG_LEVEL`), so the HTTP server and `simple-rag` start without it; `procedures-server.ts` fails at startup when it is missing or when the database refuses the login.
 
 ## Code placement
 
@@ -198,7 +202,7 @@ Postgres messages are returned because the database is synthetic and the agent n
 |---|---|
 | Roles, `change_control` schema and functions | `demo/procedure-change/db/` |
 | `ProcedureCatalog` and `ChangeControl` ports, diff, case schema | `src/procedure-change/` |
-| `PgProcedureCatalog`, `PgChangeControl`; the only code importing `pg` | `src/shared/postgres/` |
+| `PgProcedureCatalog`, `PgChangeControl`; the only code importing `pg` (they fit the ports structurally) | `src/shared/postgres/` |
 | MCP server, tool schemas, error mapping, text rendering | `src/api/mcp/procedures-mcp-server.ts`, `procedures-server.ts` |
 | Env | `src/shared/env.ts`, `.env.example` |
 

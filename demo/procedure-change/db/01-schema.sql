@@ -1,4 +1,6 @@
 -- Synthetic insurance schema for the procedure-change demo. All names and data are fictional.
+-- Objects belong to poistenie_owner (00-roles.sh): mcp_agent reads them and changes them only through change_control.
+SET ROLE poistenie_owner;
 CREATE SCHEMA poistenie;
 SET search_path = poistenie;
 

@@ -1,5 +1,7 @@
 -- Reporting views. v_top_sprostredkovatelia depends on v_prehlad_sprostredkovatelov,
 -- so changing the columns of the latter forces a change of the former.
+-- Objects belong to poistenie_owner (00-roles.sh): mcp_agent reads them and changes them only through change_control.
+SET ROLE poistenie_owner;
 SET search_path = poistenie;
 
 CREATE VIEW v_aktivne_zmluvy AS
