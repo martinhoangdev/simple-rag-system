@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "simple-rag": {
+      "command": "pnpm",
+      "args": ["--silent", "mcp"]
+    }
+  }
+}

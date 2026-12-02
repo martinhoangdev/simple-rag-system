@@ -2,7 +2,7 @@ import type { Logger } from "pino";
 import type { ChatModel } from "../shared/ai/chat-model.ts";
 import type { Embedder } from "../shared/ai/embedder.ts";
 import type { CorpusSearch, CorpusStore, SearchHit } from "../shared/corpus/corpus.ts";
-import { NotFoundError, UpstreamError } from "../shared/errors.ts";
+import { UpstreamError } from "../shared/errors.ts";
 import type { AnswerResponse, Source, UnanswerableReason } from "../shared/schemas/answer.ts";
 import {
   ANSWER_JSON_SCHEMA,
@@ -11,6 +11,8 @@ import {
   modelOutputSchema,
   PROMPT_VERSION,
 } from "./answer-prompt.ts";
+import { searchCorpus } from "./search-corpus.ts";
+import { SearchTrace } from "./search-trace.ts";
 
 export type AnswerDeps = {
   corpus: CorpusStore & CorpusSearch;
@@ -34,7 +36,7 @@ export async function answerQuestion(
   input: AnswerInput,
   deps: AnswerDeps,
 ): Promise<AnswerResponse> {
-  const trace = new AnswerTrace();
+  const trace = new SearchTrace();
   try {
     const result = await answer(input, deps, trace);
     // Counts, codes and durations only: the Question, Chunks, prompt and Answer stay out of logs.
@@ -61,59 +63,25 @@ export async function answerQuestion(
 async function answer(
   input: AnswerInput,
   deps: AnswerDeps,
-  trace: AnswerTrace,
+  trace: SearchTrace,
 ): Promise<AnswerResponse> {
-  if (input.documentIds) await assertDocumentsExist(input.documentIds, deps.corpus);
-  const [embedding = []] = await trace.time("embed", () => deps.embedder.embed([input.question]));
-  const hits = await trace.time("search", () =>
-    deps.corpus.search({
-      mode: "hybrid",
+  const search = await searchCorpus(
+    {
       text: input.question,
-      embedding,
       k: deps.contextChunks,
-      ...(input.documentIds ? { filter: { documentIds: input.documentIds } } : {}),
-    }),
+      ...(input.documentIds ? { documentIds: input.documentIds } : {}),
+    },
+    deps,
+    trace,
   );
-  trace.hits = hits.length;
-  // kNN always returns the nearest Chunks when any exist, so no hits means no Chunks to search.
-  if (hits.length === 0) return unanswerable("empty_corpus");
-  // Gate on cosine, not on the rank-based RRF score, which is high even for noise (ADR 0008).
-  const best = Math.max(...hits.map((hit) => hit.similarity ?? Number.NEGATIVE_INFINITY));
-  trace.bestSimilarity = best;
-  if (best < deps.minSimilarity) return unanswerable("no_relevant_chunks");
+  if (search.outcome === "none") return unanswerable(search.reason);
+  const { hits } = search;
 
   const output = await trace.time("model", () => generate(input.question, hits, deps));
   if (!output.answerable || !citesOnlyGivenBlocks(output, hits.length)) {
     return unanswerable("unsupported_by_sources");
   }
   return renumber(output, hits);
-}
-
-class AnswerTrace {
-  readonly #started = performance.now();
-  readonly #durations: Record<string, number> = {};
-  hits: number | undefined;
-  bestSimilarity: number | undefined;
-
-  async time<T>(step: string, run: () => Promise<T>): Promise<T> {
-    const started = performance.now();
-    try {
-      return await run();
-    } finally {
-      this.#durations[`${step}Ms`] = Math.round(performance.now() - started);
-    }
-  }
-
-  fields(): Record<string, number> {
-    return {
-      ...(this.hits === undefined ? {} : { hits: this.hits }),
-      ...(this.bestSimilarity === undefined || !Number.isFinite(this.bestSimilarity)
-        ? {}
-        : { bestSimilarity: this.bestSimilarity }),
-      ...this.#durations,
-      totalMs: Math.round(performance.now() - this.#started),
-    };
-  }
 }
 
 // Block numbers mean nothing to the reader: Sources are numbered 1..m in the order the Answer
@@ -130,24 +98,6 @@ function renumber(output: ModelOutput, hits: readonly SearchHit[]): AnswerRespon
     return hit ? [toSource(hit, i + 1)] : [];
   });
   return { outcome: "answered", answer, sources };
-}
-
-// Documents that are not ready pass: they have no Chunks, so they add nothing to the search.
-async function assertDocumentsExist(ids: readonly string[], corpus: CorpusStore): Promise<void> {
-  const unique = [...new Set(ids)];
-  const found = await Promise.all(
-    unique.map((id) =>
-      corpus.getDocument(id).then(
-        () => true,
-        (error: unknown) => {
-          if (error instanceof NotFoundError) return false;
-          throw error;
-        },
-      ),
-    ),
-  );
-  const unknown = unique.filter((_, i) => !found[i]);
-  if (unknown.length > 0) throw new NotFoundError(`Documents not found: ${unknown.join(", ")}`);
 }
 
 // Strict-schema output should always parse; when it does not, one more call usually fixes it.

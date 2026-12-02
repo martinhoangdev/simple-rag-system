@@ -17,7 +17,7 @@ Out of scope: the Ask view in the web UI, the MCP tool, multi-turn conversations
 3. `CorpusSearch.search({ mode: "hybrid", text, embedding, k: ANSWER_CONTEXT_CHUNKS, filter: { documentIds } })`.
 4. **Gate** ([ADR 0008](../adr/0008-grounding-gate-and-validated-citations.md)):
    - No hits: `unanswerable` with reason `empty_corpus` if the **Corpus** (or the chosen **Documents**) has no **Chunks**, else `no_relevant_chunks`.
-   - The best `similarity` among the hits is below `ANSWER_MIN_SIMILARITY`: `unanswerable`, reason `no_relevant_chunks`.
+   - The best `similarity` among the hits is below `SEARCH_MIN_SIMILARITY`: `unanswerable`, reason `no_relevant_chunks`.
    - In both cases the `ChatModel` is not called.
 5. Build the prompt from `src/retrieval/answer-prompt.ts`. Each hit becomes a delimited block numbered `1..n`, carrying its text and citation. The system prompt says:
    - Answer only from the numbered blocks, never from general knowledge.
@@ -122,7 +122,7 @@ New variables in `.env.example`, parsed by `src/shared/env.ts`:
 |---|---|---|
 | `AZURE_OPENAI_CHAT_DEPLOYMENT` | `gpt-6.1-sol` | swappable; the same EU resource as embeddings |
 | `ANSWER_CONTEXT_CHUNKS` | `8` | hits passed to the model |
-| `ANSWER_MIN_SIMILARITY` | provisional; set from the first `pnpm eval` run | gate threshold on cosine similarity |
+| `SEARCH_MIN_SIMILARITY` | provisional; set from the first `pnpm eval` run | gate threshold on cosine similarity |
 | `ANSWER_MAX_OUTPUT_TOKENS` | `2000` | room for reasoning tokens if the deployment counts them against the cap |
 
 The 30 s model timeout and the single retry are constants in the adapter and the service.
@@ -140,9 +140,9 @@ The 30 s model timeout and the single retry are constants in the adapter and the
   - correct-**Unanswerable** rate on unanswerable **Questions**
   - false-**Unanswerable** rate on answerable **Questions**
   - cited-**Source** hit rate: the share of `answered` results that cite at least one expected **Chunk**
-  - `PROMPT_VERSION`, the chat deployment, `ANSWER_CONTEXT_CHUNKS`, `ANSWER_MIN_SIMILARITY`
+  - `PROMPT_VERSION`, the chat deployment, `ANSWER_CONTEXT_CHUNKS`, `SEARCH_MIN_SIMILARITY`
 
-Every metric is deterministic; there is no LLM judge. A sweep option prints both refusal rates for a range of thresholds, so `ANSWER_MIN_SIMILARITY` is set from data.
+Every metric is deterministic; there is no LLM judge. A sweep option prints both refusal rates for a range of thresholds, so `SEARCH_MIN_SIMILARITY` is set from data.
 
 ## Code placement
 

@@ -22,6 +22,16 @@ export class NotFoundError extends AppError {
   }
 }
 
+// A Scope naming Documents that do not exist. The IDs travel as data so each edge words its own message.
+export class UnknownDocumentsError extends NotFoundError {
+  readonly documentIds: readonly string[];
+
+  constructor(documentIds: readonly string[], options?: ErrorOptions) {
+    super(`Documents not found: ${documentIds.join(", ")}`, options);
+    this.documentIds = documentIds;
+  }
+}
+
 export class ConflictError extends AppError {
   constructor(message: string, options?: ErrorOptions) {
     super("conflict", message, options);

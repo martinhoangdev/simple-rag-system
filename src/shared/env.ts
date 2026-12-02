@@ -25,9 +25,10 @@ const envSchema = z
     CHUNK_OVERLAP_TOKENS: z.coerce.number().int().nonnegative().default(75),
     AZURE_OPENAI_CHAT_DEPLOYMENT: z.string().min(1).default("gpt-6.1-sol"),
     ANSWER_CONTEXT_CHUNKS: positiveInt.default(8),
-    // Provisional until the first `pnpm eval` sweep sets it from data (ADR 0008).
-    ANSWER_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.3),
     ANSWER_MAX_OUTPUT_TOKENS: positiveInt.default(2000),
+    // Provisional until the first `pnpm eval` sweep sets it from data (ADR 0008).
+    SEARCH_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.3),
+    SEARCH_DEFAULT_K: positiveInt.max(20).default(8),
     PORT: positiveInt.default(3000),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])

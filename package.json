@@ -18,6 +18,7 @@
     "start": "node --env-file=.env src/api/http/server.ts",
     "es:setup": "node --env-file=.env src/api/cli/es-setup.ts",
     "es:reset": "node --env-file=.env src/api/cli/es-reset.ts",
+    "mcp": "node --env-file=.env src/api/mcp/server.ts",
     "smoke:embed": "node --env-file=.env src/api/cli/smoke-embed.ts"
   },
   "devDependencies": {
@@ -41,6 +42,7 @@
   "dependencies": {
     "@elastic/elasticsearch": "9.5.1",
     "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-tooltip": "1.4.1",
     "@tanstack/react-query": "5.108.4",

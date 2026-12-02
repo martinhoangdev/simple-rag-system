@@ -55,7 +55,7 @@ try {
       embedder,
       chatModel: createChatModel(env),
       contextChunks: env.ANSWER_CONTEXT_CHUNKS,
-      minSimilarity: env.ANSWER_MIN_SIMILARITY,
+      minSimilarity: env.SEARCH_MIN_SIMILARITY,
       maxOutputTokens: env.ANSWER_MAX_OUTPUT_TOKENS,
       logger,
     }),

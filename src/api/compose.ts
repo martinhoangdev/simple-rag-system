@@ -36,6 +36,15 @@ export function createChatModel(env: Env): AzureOpenAIChatModel {
   });
 }
 
+export type OpenCorpus = { corpus: ElasticCorpus; close(): Promise<void> };
+
+// For processes that only read the Corpus (the MCP server): no Redis, no queue.
+export async function openCorpus(env: Env): Promise<OpenCorpus> {
+  const client = createElasticClient(env);
+  const corpus = await ElasticCorpus.open({ client, namespace: "", dims: env.EMBEDDING_DIMS });
+  return { corpus, close: () => client.close() };
+}
+
 export type Infrastructure = {
   corpus: ElasticCorpus;
   queue: BullMqIngestionQueue;
