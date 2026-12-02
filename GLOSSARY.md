@@ -45,3 +45,29 @@ _Avoid_: Reference, evidence, context
 **Unanswerable**:
 The outcome of a **Question** when no **Chunk** in the **Corpus** supports an **Answer**; the user is told so instead of receiving one.
 _Avoid_: No result, fallback, refusal, "I don't know"
+
+## Procedure change
+
+**Database object**:
+A function, procedure, view or table in the demo database that a **Proposal** can change.
+_Avoid_: SP, procka, entity
+
+**Proposal**:
+A stored, immutable change to one or more **Database objects**, with the SQL that undoes it and the **Chunks** that justify it.
+_Avoid_: Patch, draft, suggestion
+
+**Test case**:
+A query whose result is compared before and after a **Proposal** is applied, optionally preceded by a statement such as a procedure call.
+_Avoid_: Scenario, check
+
+**Dry run**:
+Running a **Proposal**'s **Test cases** before the change, after it and after its undo, then discarding all three, so the database stays as it was.
+_Avoid_: Simulation, test run, preview
+
+**Change**:
+A **Proposal** applied to the database after it passed a **Dry run**; it can be reversed by a **Rollback**.
+_Avoid_: Deployment, migration, release
+
+**Rollback**:
+Reversing a **Change** with its **Proposal**'s undo SQL, allowed only when no later **Change** touched the same **Database objects**.
+_Avoid_: Revert, undo

@@ -71,6 +71,24 @@ services:
     ports:
       - "127.0.0.1:5601:5601"
 
+  # Synthetic insurance database for the procedure-change demo (demo/procedure-change).
+  # No named volume: `docker compose rm -sfv demo-postgres` resets it to the seed.
+  demo-postgres:
+    profiles: [demo]
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: poistovna
+      POSTGRES_PASSWORD: ${DEMO_PG_PASSWORD:?set DEMO_PG_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - ./demo/procedure-change/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d poistovna"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   esdata:
   redisdata:
