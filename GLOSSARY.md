@@ -34,6 +34,10 @@ _Avoid_: Query, prompt, message, chat
 The **Documents** a **Question** is limited to. An empty **Scope** means the whole **Corpus**.
 _Avoid_: Filter, selection, context
 
+**Search**:
+One natural-language request, optionally limited to a **Scope**, that returns the most relevant **Chunks** ranked by relevance, without an **Answer**. When no **Chunk** is relevant enough, it returns none.
+_Avoid_: Query, lookup, retrieval request
+
 **Answer**:
 The reply to a **Question**, stated only from **Chunks** in the **Corpus**, never from general or trained knowledge, with every claim tied to a **Source**. It may cover only part of a **Question** if it names the part the **Corpus** does not support.
 _Avoid_: Response, completion, reply
