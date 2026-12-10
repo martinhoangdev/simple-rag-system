@@ -24,7 +24,7 @@ Data rule: never print, log or commit a secret value (`AZURE_OPENAI_API_KEY`, pa
 
 ## Plan
 
-- [ ] Containers (AC1)
+- [x] Containers (AC1)
 - [ ] Configuration (AC2)
 - [ ] Embeddings (AC3)
 - [ ] Generation (AC4)
