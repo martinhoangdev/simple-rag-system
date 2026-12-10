@@ -29,7 +29,7 @@ Data rule: never print, log or commit a secret value (`AZURE_OPENAI_API_KEY`, pa
 - [x] Embeddings (AC3)
 - [x] Generation (AC4)
 - [x] MCP over stdio (AC5)
-- [ ] MCP as a tool (AC6)
+- [x] MCP as a tool (AC6)
 - [ ] Suites (AC7)
 
 ## Report
