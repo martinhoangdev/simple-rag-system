@@ -28,17 +28,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Placeholder passwords are fine for throwaway containers.
       - run: cp .env.example .env
-      # Writes the Azure OpenAI values into .env, so the agent does not depend on secrets also
-      # reaching its own shell. A name with no secret or variable keeps its .env.example value;
-      # the log says which, never the value.
-      - name: Fill Azure OpenAI values from secrets
+      # Writes the Azure OpenAI values into .env, so the agent's processes get them whether or not
+      # Copilot also passes them to its own shell. Copilot passes its Agents secrets and variables
+      # into this job as environment variables of the same name; those win. Actions secrets and
+      # variables come in under a FROM_ACTIONS_ prefix as the fallback, so an empty Actions value
+      # never overwrites a Copilot one. The log says where each value came from, never the value.
+      - name: Fill Azure OpenAI values
         env:
-          # The key is a secret; the rest are plain repository variables.
-          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
-          AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
-          AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
-          AZURE_OPENAI_CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
+          FROM_ACTIONS_AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          FROM_ACTIONS_AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          FROM_ACTIONS_AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
+          FROM_ACTIONS_AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
+          FROM_ACTIONS_AZURE_OPENAI_CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
         run: >-
           node .github/scripts/fill-env.mjs .env
           AZURE_OPENAI_API_KEY AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_VERSION

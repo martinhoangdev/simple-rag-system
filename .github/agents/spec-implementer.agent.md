@@ -9,7 +9,7 @@ You implement one spec, given as the GitHub issue you were assigned. Work in sma
 
 ## 1. Understand the spec
 
-1. Read the issue. If it links a file in `docs/specs/`, read that file too; the issue and the file together are the spec.
+1. Read the issue. If it links a file in `docs/specs/`, read that file too; the issue and the file together are the spec. If it links none, create `docs/specs/<kebab-case-issue-title>.md` holding the issue's spec text and a link back to the issue; from here on that is the spec file.
 2. Find the **acceptance criteria**. If the spec has none, derive them from the spec, one observable behaviour each, and write them under `## Acceptance criteria` in the spec file.
 3. Find the **plan**: a checkbox list under `## Plan` in the spec file. If there is none, write one. A step is one vertical slice that ends in observable behaviour, never "write all tests" or "add all types". Name in each step which acceptance criteria it covers, for example `- [ ] Search returns chunks above the similarity threshold (AC2)`.
 4. Commit the spec file changes alone: `docs(spec): plan <spec name>`.
@@ -49,5 +49,5 @@ Rules of the loop:
 ## 3. Finish
 
 1. Every step is ticked, and `pnpm check`, `pnpm test` and `pnpm test:int` pass.
-2. When the change touches retrieval quality (chunking, mappings, embeddings, queries, prompts), run `pnpm eval` and put recall@k and MRR before and after in the pull request description. If it cannot run (there is no `eval` script yet, or no model key), say so there.
+2. When the change touches retrieval quality (chunking, mappings, embeddings, queries, prompts), run `pnpm eval` and put recall@k and MRR before and after in the pull request description. If it cannot run (there is no `eval` script yet, or no model key), that is a blocker: list it under `## Blockers` in the pull request description and do not call the change done.
 3. The pull request description has, in this order: what changed and why, the plan checklist, the acceptance-criteria table with no empty test cell, the seams, the assumptions, and how to verify. Close the issue with `Closes #<number>`.
