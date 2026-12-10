@@ -14,7 +14,7 @@ A 0-byte file is accepted on upload today: it gets a **Document**, a temp file a
 
 ## Plan
 
-- [ ] Add validation coverage for `empty_file` and its precedence (AC1).
+- [x] Add validation coverage for `empty_file` and its precedence (AC1).
 - [ ] Add mixed-batch upload coverage and prove the empty file creates no **Document**, temp file or queue job (AC2).
 - [ ] Add browser coverage for mixed dropped files and the empty-file message (AC3).
 - [ ] Preserve whitespace-only upload acceptance and `empty_document` worker failure (AC4).
