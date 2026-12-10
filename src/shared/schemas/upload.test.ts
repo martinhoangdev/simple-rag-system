@@ -50,6 +50,17 @@ describe("validateUploadFile", () => {
       code: "file_too_large",
     });
   });
+
+  it.each([
+    ["notes.txt", "text/plain", "empty_file"],
+    ["notes.exe", "application/octet-stream", "unsupported_format"],
+    ["report.pdf", "text/plain", "mime_mismatch"],
+  ] as const)("checks %s by format and MIME type before size", (filename, mimeType, code) => {
+    expect(validateUploadFile({ filename, mimeType, sizeBytes: 0 })).toEqual({
+      ok: false,
+      code,
+    });
+  });
 });
 
 describe("isUploadFileCountAllowed", () => {

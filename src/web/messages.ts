@@ -7,6 +7,7 @@ import type { UploadRejectionCode, UploadResult } from "../shared/schemas/upload
 export const REJECTION_MESSAGES: Record<UploadRejectionCode, string> = {
   unsupported_format: "Unsupported format. Upload PDF, Markdown or plain text.",
   mime_mismatch: "The file type does not match its extension.",
+  empty_file: "The file is empty.",
   file_too_large: "File is larger than 20 MB.",
 };
 

@@ -18,7 +18,7 @@ Out of scope: files that are not 0 bytes but hold only whitespace. They keep tod
 
 ## Plan
 
-- [ ] Reject zero-byte files with `empty_file` after format and MIME validation (AC1)
+- [x] Reject zero-byte files with `empty_file` after format and MIME validation (AC1)
 - [ ] Reject zero-byte server uploads before storage while preserving whitespace-only uploads (AC2, AC4)
 - [ ] Reject zero-byte browser drops, show the message, and upload other files (AC3)
 - [ ] Document `empty_file` in the ingestion upload checks and rejection codes (AC5)
@@ -27,7 +27,7 @@ Out of scope: files that are not 0 bytes but hold only whitespace. They keep tod
 
 | Acceptance criterion | Test |
 |---|---|
-| AC1 | |
+| AC1 | `src/shared/schemas/upload.test.ts` — "checks %s by format and MIME type before size" |
 | AC2 | |
 | AC3 | |
 | AC4 | |
