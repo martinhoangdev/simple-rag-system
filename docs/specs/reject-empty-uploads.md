@@ -19,7 +19,7 @@ Out of scope: files that are not 0 bytes but hold only whitespace. They keep tod
 ## Plan
 
 - [x] Reject zero-byte files with `empty_file` after format and MIME validation (AC1)
-- [ ] Reject zero-byte server uploads before storage while preserving whitespace-only uploads (AC2, AC4)
+- [x] Reject zero-byte server uploads before storage while preserving whitespace-only uploads (AC2, AC4)
 - [ ] Reject zero-byte browser drops, show the message, and upload other files (AC3)
 - [ ] Document `empty_file` in the ingestion upload checks and rejection codes (AC5)
 
@@ -28,7 +28,7 @@ Out of scope: files that are not 0 bytes but hold only whitespace. They keep tod
 | Acceptance criterion | Test |
 |---|---|
 | AC1 | `src/shared/schemas/upload.test.ts` — "checks %s by format and MIME type before size" |
-| AC2 | |
+| AC2 | `src/api/http/app.test.ts` — "answers 202 with empty_file while accepting the non-empty file in the batch"; `src/ingestion/upload-documents.test.ts` — "rejects an empty file before storing or queueing it while accepting the rest of the batch" |
 | AC3 | |
-| AC4 | |
+| AC4 | `src/ingestion/upload-documents.test.ts` — "still accepts a whitespace-only text file for worker parsing"; `src/ingestion/parse-document.test.ts` — "fails a whitespace-only %s as empty_document" |
 | AC5 | |

@@ -64,6 +64,37 @@ describe("uploadDocuments", () => {
     expect(await readdir(deps.tempDir)).toEqual([]);
   });
 
+  it("rejects an empty file before storing or queueing it while accepting the rest of the batch", async () => {
+    const empty = txt("empty.txt", "");
+    const nonEmpty = {
+      filename: "notes.md",
+      mimeType: "text/markdown",
+      bytes: utf8("# Notes"),
+    };
+
+    const { results } = await uploadDocuments([empty, nonEmpty], deps);
+
+    expect(results).toEqual([
+      { filename: "empty.txt", outcome: "rejected", error: { code: "empty_file" } },
+      {
+        filename: "notes.md",
+        outcome: "accepted",
+        documentId: sha256("# Notes"),
+      },
+    ]);
+    expect((await deps.corpus.listDocuments({ limit: 10 })).items).toHaveLength(1);
+    expect(deps.queue.job(sha256(""))).toBeUndefined();
+    expect(await readdir(deps.tempDir)).toHaveLength(1);
+  });
+
+  it("still accepts a whitespace-only text file for worker parsing", async () => {
+    const { results } = await uploadDocuments([txt("blank.txt", " \n\t")], deps);
+
+    expect(results[0]?.outcome).toBe("accepted");
+    expect((await deps.corpus.getDocument(sha256(" \n\t"))).status).toBe("queued");
+    expect(deps.queue.job(sha256(" \n\t"))).toBeDefined();
+  });
+
   it("refuses an empty request and more than 10 files", async () => {
     await expect(uploadDocuments([], deps)).rejects.toBeInstanceOf(ValidationError);
     const eleven = Array.from({ length: 11 }, (_, i) => txt(`${i}.txt`, `${i}`));

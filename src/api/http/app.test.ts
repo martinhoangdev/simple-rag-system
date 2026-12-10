@@ -71,6 +71,25 @@ describe("POST /api/documents", () => {
     });
   });
 
+  it("answers 202 with empty_file while accepting the non-empty file in the batch", async () => {
+    const response = await upload(
+      { name: "empty.txt", type: "text/plain", text: "" },
+      { name: "notes.md", type: "text/markdown", text: "# Notes" },
+    );
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({
+      results: [
+        { filename: "empty.txt", outcome: "rejected", error: { code: "empty_file" } },
+        {
+          filename: "notes.md",
+          outcome: "accepted",
+          documentId: createHash("sha256").update("# Notes").digest("hex"),
+        },
+      ],
+    });
+  });
+
   it("answers 400 with the error envelope when no file is sent", async () => {
     const response = await app.request("/api/documents", { method: "POST", body: new FormData() });
 
