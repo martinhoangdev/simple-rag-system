@@ -28,6 +28,10 @@ function txt(filename: string, text: string) {
   return { filename, mimeType: "text/plain", bytes: utf8(text) };
 }
 
+function md(filename: string, text: string) {
+  return { filename, mimeType: "text/markdown", bytes: utf8(text) };
+}
+
 function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
@@ -143,5 +147,35 @@ describe("uploadDocuments", () => {
     );
 
     expect(results.map((result) => result.outcome)).toEqual(["accepted", "rejected", "duplicate"]);
+  });
+
+  it("rejects an empty txt in a mixed batch without storing or queuing it", async () => {
+    const { results } = await uploadDocuments(
+      [txt("empty.txt", ""), md("notes.md", "notes")],
+      deps,
+    );
+
+    expect(results).toEqual([
+      { filename: "empty.txt", outcome: "rejected", error: { code: "empty_file" } },
+      { filename: "notes.md", outcome: "accepted", documentId: sha256("notes") },
+    ]);
+    expect(await deps.corpus.getDocument(sha256("notes"))).toMatchObject({
+      filename: "notes.md",
+      status: "queued",
+    });
+    expect(
+      (await deps.corpus.listDocuments({ limit: 10 })).items.map((document) => document.id),
+    ).toEqual([sha256("notes")]);
+    expect(deps.queue.job(sha256(""))).toBeUndefined();
+    expect(await readdir(deps.tempDir)).toHaveLength(1);
+  });
+
+  it("accepts whitespace-only txt content for the worker to reject", async () => {
+    const { results } = await uploadDocuments([txt("whitespace.txt", " \n\t")], deps);
+    const id = sha256(" \n\t");
+
+    expect(results).toEqual([{ filename: "whitespace.txt", outcome: "accepted", documentId: id }]);
+    expect(await deps.corpus.getDocument(id)).toMatchObject({ status: "queued", sizeBytes: 3 });
+    expect(deps.queue.job(id)).toBeDefined();
   });
 });

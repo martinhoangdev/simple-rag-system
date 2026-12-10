@@ -272,6 +272,30 @@ describe("drop zone", () => {
     expect(uploadCalls()).toHaveLength(0);
   });
 
+  it("shows an empty txt rejection and uploads the other dropped file", async () => {
+    bff.on("POST", "/api/documents", () =>
+      jsonResponse(202, {
+        results: [{ filename: "notes.md", outcome: "accepted", documentId: "a".repeat(64) }],
+      }),
+    );
+    renderApp();
+
+    fireEvent.drop(screen.getByText(/drop files here/i), {
+      dataTransfer: {
+        files: [file("empty.txt", "text/plain", 0), file("notes.md", "text/markdown")],
+        types: ["Files"],
+      },
+    });
+
+    expect(await screen.findByRole("listitem", { name: "empty.txt" })).toHaveTextContent(
+      /the file is empty/i,
+    );
+    expect(await screen.findByRole("listitem", { name: "notes.md" })).toHaveTextContent(
+      /accepted/i,
+    );
+    expect(uploadCalls()).toHaveLength(1);
+  });
+
   it("uploads files dropped onto it", async () => {
     bff.on("POST", "/api/documents", () =>
       jsonResponse(202, {
