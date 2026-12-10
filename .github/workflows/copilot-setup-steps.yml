@@ -33,10 +33,15 @@ jobs:
       # the log says which, never the value.
       - name: Fill Azure OpenAI values from secrets
         env:
-          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT || vars.AZURE_OPENAI_ENDPOINT }}
+          # The key is a secret; the rest are plain repository variables.
           AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
           AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
           AZURE_OPENAI_CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
-        run: node .github/scripts/fill-env.mjs .env AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_KEY AZURE_OPENAI_EMBEDDING_DEPLOYMENT AZURE_OPENAI_CHAT_DEPLOYMENT
+        run: >-
+          node .github/scripts/fill-env.mjs .env
+          AZURE_OPENAI_API_KEY AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_VERSION
+          AZURE_OPENAI_EMBEDDING_DEPLOYMENT AZURE_OPENAI_CHAT_DEPLOYMENT
       - name: Start infrastructure
         run: docker compose --profile demo up -d --build --wait elasticsearch redis demo-postgres

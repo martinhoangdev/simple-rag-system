@@ -24,6 +24,6 @@ for (const name of names) {
   const line = new RegExp(`^${name}=.*$`, "m");
   // A function replacement, so `$` in a value is taken literally.
   text = line.test(text) ? text.replace(line, () => `${name}=${value}`) : `${text.trimEnd()}\n${name}=${value}\n`;
-  console.log(`${name}: set from secrets`);
+  console.log(`${name}: set from secrets or variables`);
 }
 writeFileSync(file, text);
