@@ -20,7 +20,7 @@ Index bootstrap: on API startup, and via `pnpm es:setup`, the app idempotently c
 
 ## Ingestion flow
 
-1. `POST /api/documents` receives multipart files (field `files`). The BFF checks file count, extension, MIME type and size against the limits in `shared/schemas/upload.ts`. The extension decides the format; the MIME type (parameters such as `charset` ignored) must be `application/pdf` for `.pdf`, `text/plain` for `.txt`, and `text/markdown`, `text/x-markdown` or `text/plain` for `.md`, because browsers often lack a Markdown type.
+1. `POST /api/documents` receives multipart files (field `files`). The BFF checks file count, extension, MIME type, emptiness and size against the limits in `shared/schemas/upload.ts`; rejected files get no **Document**, temp file or **Ingestion job**. The extension decides the format; the MIME type (parameters such as `charset` ignored) must be `application/pdf` for `.pdf`, `text/plain` for `.txt`, and `text/markdown`, `text/x-markdown` or `text/plain` for `.md`, because browsers often lack a Markdown type. A 0-byte file is rejected as `empty_file`, while a non-empty file containing only whitespace continues to the worker and fails there as `empty_document`.
 2. For each accepted file, `ingestion` computes the sha256, writes the bytes to the OS temp dir and registers the **Document** through `CorpusStore.register` (`_id = sha256`, `op_type: create`, `status: queued`).
    - A conflict on an existing `failed` **Document** replaces it (outcome `replaced_failed`). The old failed BullMQ job is removed before enqueueing, because BullMQ ignores `add` for a `jobId` it still holds. The **Document** turns `failed` a moment before its job leaves `active`, so the upload retries removal for up to about 5 s until the job settles.
    - A conflict on any other status returns outcome `duplicate` with the existing ID. If the existing **Document** is `queued`, the job is enqueued anyway (BullMQ ignores an existing `jobId`) and the temp file is kept only if the job points at it; this heals a `queued` **Document** left without a job, for example after a lost create response. Otherwise the temp file is deleted.
@@ -111,7 +111,7 @@ All routes live under `/api`. Every non-2xx response has the body `{ "error": { 
 }
 ```
 
-Per-file rejection codes: `unsupported_format`, `mime_mismatch`, `file_too_large`.
+Per-file rejection codes: `unsupported_format`, `mime_mismatch`, `empty_file`, `file_too_large`.
 
 ### Delete
 
