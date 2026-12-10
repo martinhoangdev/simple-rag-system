@@ -78,9 +78,9 @@ Insurance context: documents may contain personal data.
 ## Tests
 
 - Vitest. Unit tests: `*.test.ts` next to the code, no Docker. Web tests: `src/web/**/*.test.tsx`, Testing Library in jsdom. Integration tests: `*.int.test.ts` against the compose ES; each test creates and deletes its own uniquely named index.
-- New features and bug fixes start with a failing test (`tdd` skill).
+- New features and bug fixes start with a failing test.
 
 ## Workflow
 
-- New domain term: add it to `GLOSSARY.md`. Choosing between alternatives (vendors, chunking, retrieval strategy, upload formats, ingestion model, app containerization): write an ADR in `docs/adr/` (`domain-modeling` skill).
-- Commit and push only when asked. Conventional Commits; branches `feat/`, `fix/`, `chore/` off `main`; `main` history is never force-pushed or rewritten. PR bodies: `pr` skill.
+- New domain term: add it to `GLOSSARY.md`. Choosing between alternatives (vendors, chunking, retrieval strategy, upload formats, ingestion model, app containerization): write an ADR in `docs/adr/`.
+- Commit and push only when asked. Conventional Commits; branches `feat/`, `fix/`, `chore/` off `main`; `main` history is never force-pushed or rewritten.
