@@ -150,7 +150,10 @@ describe("uploadDocuments", () => {
   });
 
   it("rejects an empty txt in a mixed batch without storing or queuing it", async () => {
-    const { results } = await uploadDocuments([txt("empty.txt", ""), md("notes.md", "notes")], deps);
+    const { results } = await uploadDocuments(
+      [txt("empty.txt", ""), md("notes.md", "notes")],
+      deps,
+    );
 
     expect(results).toEqual([
       { filename: "empty.txt", outcome: "rejected", error: { code: "empty_file" } },
@@ -160,8 +163,9 @@ describe("uploadDocuments", () => {
       filename: "notes.md",
       status: "queued",
     });
-    expect((await deps.corpus.listDocuments({ limit: 10 })).items.map((document) => document.id))
-      .toEqual([sha256("notes")]);
+    expect(
+      (await deps.corpus.listDocuments({ limit: 10 })).items.map((document) => document.id),
+    ).toEqual([sha256("notes")]);
     expect(deps.queue.job(sha256(""))).toBeUndefined();
     expect(await readdir(deps.tempDir)).toHaveLength(1);
   });
