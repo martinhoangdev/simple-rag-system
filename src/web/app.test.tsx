@@ -272,6 +272,30 @@ describe("drop zone", () => {
     expect(uploadCalls()).toHaveLength(0);
   });
 
+  it("rejects an empty file without sending it and still uploads other dropped files", async () => {
+    bff.on("POST", "/api/documents", () =>
+      jsonResponse(202, {
+        results: [{ filename: "notes.txt", outcome: "accepted", documentId: "a".repeat(64) }],
+      }),
+    );
+    renderApp();
+
+    fireEvent.drop(screen.getByText(/drop files here/i), {
+      dataTransfer: {
+        files: [file("empty.txt", "text/plain", 0), file("notes.txt", "text/plain")],
+        types: ["Files"],
+      },
+    });
+
+    expect(await screen.findByRole("listitem", { name: "empty.txt" })).toHaveTextContent(
+      "The file is empty.",
+    );
+    expect(screen.getByRole("listitem", { name: "notes.txt" })).toHaveTextContent(/accepted/i);
+    const sent = uploadCalls()[0]?.body;
+    if (!(sent instanceof FormData)) throw new Error("upload was not sent as multipart form data");
+    expect(sent.getAll("files").map((f) => (f as File).name)).toEqual(["notes.txt"]);
+  });
+
   it("uploads files dropped onto it", async () => {
     bff.on("POST", "/api/documents", () =>
       jsonResponse(202, {

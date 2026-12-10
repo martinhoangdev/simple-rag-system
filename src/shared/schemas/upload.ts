@@ -19,6 +19,7 @@ export const UPLOAD_FORMATS: Readonly<
 export const uploadRejectionCodeSchema = z.enum([
   "unsupported_format",
   "mime_mismatch",
+  "empty_file",
   "file_too_large",
 ]);
 export type UploadRejectionCode = z.infer<typeof uploadRejectionCodeSchema>;
@@ -35,6 +36,7 @@ export function validateUploadFile(file: UploadFileMeta): UploadFileCheck {
   if (!UPLOAD_FORMATS[format].mimeTypes.includes(essenceOf(file.mimeType))) {
     return { ok: false, code: "mime_mismatch" };
   }
+  if (file.sizeBytes === 0) return { ok: false, code: "empty_file" };
   if (file.sizeBytes > MAX_UPLOAD_FILE_BYTES) return { ok: false, code: "file_too_large" };
   return { ok: true, format };
 }
