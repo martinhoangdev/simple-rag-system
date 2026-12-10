@@ -1,0 +1,48 @@
+# Prepares the environment of the Copilot cloud agent before it starts work: dependencies,
+# .env, and the compose infrastructure the integration tests need.
+# Copilot runs only the job named copilot-setup-steps, and only from the default branch.
+# Sessions in a cloud sandbox ignore this file; they must run on GitHub Actions.
+name: Copilot setup steps
+
+on:
+  workflow_dispatch:
+  # Runs on changes to this file, so a broken setup shows up as a red check on its PR.
+  push:
+    paths: [.github/workflows/copilot-setup-steps.yml, .github/scripts/fill-env.mjs]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml, .github/scripts/fill-env.mjs]
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Placeholder passwords are fine for throwaway containers.
+      - run: cp .env.example .env
+      # Writes the Azure OpenAI values into .env, so the agent's processes get them whether or not
+      # Copilot also passes them to its own shell. Copilot passes its Agents secrets and variables
+      # into this job as environment variables of the same name; those win. Actions secrets and
+      # variables come in under a FROM_ACTIONS_ prefix as the fallback, so an empty Actions value
+      # never overwrites a Copilot one. The log says where each value came from, never the value.
+      - name: Fill Azure OpenAI values
+        env:
+          FROM_ACTIONS_AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          FROM_ACTIONS_AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          FROM_ACTIONS_AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
+          FROM_ACTIONS_AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
+          FROM_ACTIONS_AZURE_OPENAI_CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
+        run: >-
+          node .github/scripts/fill-env.mjs .env
+          AZURE_OPENAI_API_KEY AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_VERSION
+          AZURE_OPENAI_EMBEDDING_DEPLOYMENT AZURE_OPENAI_CHAT_DEPLOYMENT
+      - name: Start infrastructure
+        run: docker compose --profile demo up -d --build --wait elasticsearch redis demo-postgres

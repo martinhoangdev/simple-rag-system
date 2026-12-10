@@ -1,6 +1,6 @@
 # Procedure-change MCP server
 
-A local MCP server, `pg-procedures`, over the synthetic demo database in `demo/procedure-change/`. It finds **Database objects**, stores **Proposals**, runs **Dry runs** and applies or rolls back **Changes**. The approval flow around it lives in the `change-procedure` skill; this server makes the flow enforceable: the database changes only through a **Proposal** that passed a **Dry run**, and every **Change** is recorded and reversible ([ADR 0010](../adr/0010-change-control-in-the-database.md)). Terms are defined in [`GLOSSARY.md`](../../GLOSSARY.md).
+A local MCP server, `pg-procedures`, over the synthetic demo database in `demo/procedure-change/`. It finds **Database objects**, stores **Proposals**, runs **Dry runs** and applies or rolls back **Changes**. The approval flow around it lives in the `change-procedure` Claude Code skill, kept at user level outside the repo; this server makes the flow enforceable: the database changes only through a **Proposal** that passed a **Dry run**, and every **Change** is recorded and reversible ([ADR 0010](../adr/0010-change-control-in-the-database.md)). Terms are defined in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## Scope
 
