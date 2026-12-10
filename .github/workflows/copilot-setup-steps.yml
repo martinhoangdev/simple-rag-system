@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
   # Runs on changes to this file, so a broken setup shows up as a red check on its PR.
   push:
-    paths: [.github/workflows/copilot-setup-steps.yml]
+    paths: [.github/workflows/copilot-setup-steps.yml, .github/scripts/fill-env.mjs]
   pull_request:
-    paths: [.github/workflows/copilot-setup-steps.yml]
+    paths: [.github/workflows/copilot-setup-steps.yml, .github/scripts/fill-env.mjs]
 
 jobs:
   copilot-setup-steps:
@@ -26,9 +26,17 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Placeholder passwords are fine for throwaway containers. Real Azure OpenAI values come
-      # from the repository's Copilot environment secrets as environment variables, and
-      # `node --env-file` lets variables already in the environment win over the file.
+      # Placeholder passwords are fine for throwaway containers.
       - run: cp .env.example .env
+      # Writes the Azure OpenAI values into .env, so the agent does not depend on secrets also
+      # reaching its own shell. A name with no secret or variable keeps its .env.example value;
+      # the log says which, never the value.
+      - name: Fill Azure OpenAI values from secrets
+        env:
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT || vars.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
+          AZURE_OPENAI_CHAT_DEPLOYMENT: ${{ vars.AZURE_OPENAI_CHAT_DEPLOYMENT }}
+        run: node .github/scripts/fill-env.mjs .env AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_KEY AZURE_OPENAI_EMBEDDING_DEPLOYMENT AZURE_OPENAI_CHAT_DEPLOYMENT
       - name: Start infrastructure
         run: docker compose --profile demo up -d --build --wait elasticsearch redis demo-postgres
