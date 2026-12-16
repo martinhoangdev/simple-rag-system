@@ -261,6 +261,30 @@ function uploadCalls(): SentRequest[] {
 }
 
 describe("drop zone", () => {
+  it("rejects an empty txt in the browser and still uploads other dropped files", async () => {
+    bff.on("POST", "/api/documents", () =>
+      jsonResponse(202, {
+        results: [{ filename: "notes.md", outcome: "accepted", documentId: "a".repeat(64) }],
+      }),
+    );
+    renderApp();
+
+    fireEvent.drop(screen.getByText(/drop files here/i), {
+      dataTransfer: {
+        files: [file("empty.txt", "text/plain", 0), file("notes.md", "text/markdown")],
+        types: ["Files"],
+      },
+    });
+
+    expect(await screen.findByRole("listitem", { name: "empty.txt" })).toHaveTextContent(
+      /the file is empty/i,
+    );
+    expect(screen.getByRole("listitem", { name: "notes.md" })).toHaveTextContent(/accepted/i);
+    const sent = uploadCalls()[0]?.body;
+    if (!(sent instanceof FormData)) throw new Error("upload was not sent as multipart form data");
+    expect(sent.getAll("files").map((f) => (f as File).name)).toEqual(["notes.md"]);
+  });
+
   it("rejects an unsupported file in the browser without sending it", async () => {
     renderApp();
 
