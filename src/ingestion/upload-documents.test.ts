@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryCorpus } from "../shared/corpus/in-memory-corpus.ts";
-import { ValidationError } from "../shared/errors.ts";
+import { NotFoundError, ValidationError } from "../shared/errors.ts";
 import { InMemoryIngestionQueue } from "./in-memory-ingestion-queue.ts";
 import { utf8 } from "./test-fixtures.ts";
 import { type UploadDeps, uploadDocuments } from "./upload-documents.ts";
@@ -62,6 +62,25 @@ describe("uploadDocuments", () => {
     ]);
     expect((await deps.corpus.listDocuments({ limit: 10 })).items).toEqual([]);
     expect(await readdir(deps.tempDir)).toEqual([]);
+  });
+
+  it("rejects an empty txt and accepts a non-empty md without storing or queuing the empty file", async () => {
+    const { results } = await uploadDocuments(
+      [
+        txt("empty.txt", ""),
+        { filename: "notes.md", mimeType: "text/markdown", bytes: utf8("# Notes") },
+      ],
+      deps,
+    );
+
+    expect(results).toEqual([
+      { filename: "empty.txt", outcome: "rejected", error: { code: "empty_file" } },
+      { filename: "notes.md", outcome: "accepted", documentId: sha256("# Notes") },
+    ]);
+    expect(await deps.corpus.getDocument(sha256("# Notes"))).toMatchObject({ status: "queued" });
+    await expect(deps.corpus.getDocument(sha256(""))).rejects.toBeInstanceOf(NotFoundError);
+    expect(await readdir(deps.tempDir)).toHaveLength(1);
+    expect(deps.queue.job(sha256(""))).toBeUndefined();
   });
 
   it("refuses an empty request and more than 10 files", async () => {

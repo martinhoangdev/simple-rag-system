@@ -8,6 +8,7 @@ export const REJECTION_MESSAGES: Record<UploadRejectionCode, string> = {
   unsupported_format: "Unsupported format. Upload PDF, Markdown or plain text.",
   mime_mismatch: "The file type does not match its extension.",
   file_too_large: "File is larger than 20 MB.",
+  empty_file: "The file is empty.",
 };
 
 export const OUTCOME_MESSAGES: Record<Exclude<UploadResult["outcome"], "rejected">, string> = {

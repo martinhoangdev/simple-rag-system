@@ -50,6 +50,34 @@ describe("validateUploadFile", () => {
       code: "file_too_large",
     });
   });
+
+  it("rejects a supported 0-byte file as empty_file", () => {
+    expect(
+      validateUploadFile({ filename: "notes.txt", mimeType: "text/plain", sizeBytes: 0 }),
+    ).toEqual({
+      ok: false,
+      code: "empty_file",
+    });
+  });
+
+  it("keeps existing validation checks ahead of empty_file", () => {
+    expect(
+      validateUploadFile({
+        filename: "empty.exe",
+        mimeType: "application/octet-stream",
+        sizeBytes: 0,
+      }),
+    ).toEqual({
+      ok: false,
+      code: "unsupported_format",
+    });
+    expect(
+      validateUploadFile({ filename: "empty.pdf", mimeType: "text/plain", sizeBytes: 0 }),
+    ).toEqual({
+      ok: false,
+      code: "mime_mismatch",
+    });
+  });
 });
 
 describe("isUploadFileCountAllowed", () => {
