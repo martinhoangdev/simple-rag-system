@@ -83,6 +83,19 @@ describe("uploadDocuments", () => {
     expect(deps.queue.job(sha256(""))).toBeUndefined();
   });
 
+  it("accepts a whitespace-only txt for the worker to fail as empty_document", async () => {
+    const { results } = await uploadDocuments([txt("whitespace.txt", " \n\t")], deps);
+
+    expect(results).toEqual([
+      { filename: "whitespace.txt", outcome: "accepted", documentId: sha256(" \n\t") },
+    ]);
+    expect(await deps.corpus.getDocument(sha256(" \n\t"))).toMatchObject({
+      status: "queued",
+      sizeBytes: 3,
+    });
+    expect(deps.queue.job(sha256(" \n\t"))).toBeDefined();
+  });
+
   it("refuses an empty request and more than 10 files", async () => {
     await expect(uploadDocuments([], deps)).rejects.toBeInstanceOf(ValidationError);
     const eleven = Array.from({ length: 11 }, (_, i) => txt(`${i}.txt`, `${i}`));

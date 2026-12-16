@@ -17,6 +17,6 @@ The existing upload validation order remains unchanged: unsupported extension, M
 ## Plan
 
 - [x] Add `empty_file` validation and server rejection, preserving validation order (AC1, AC2)
-- [ ] Add browser rejection and user message (AC3)
-- [ ] Add coverage proving whitespace-only files keep the upload path (AC4)
-- [ ] Update ingestion documentation (AC5)
+- [x] Add browser rejection and user message (AC3)
+- [x] Add coverage proving whitespace-only files keep the upload path (AC4)
+- [x] Update ingestion documentation (AC5)
